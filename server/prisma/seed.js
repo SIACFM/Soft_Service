@@ -12,13 +12,13 @@
  *
  * Arabic texts are a DRAFT translation: have the Soft Services Manager approve them.
  */
-import "dotenv/config";
-import bcrypt from "bcryptjs";
-import { PrismaPg } from "@prisma/adapter-pg";
+require("dotenv").config();
+const bcrypt = require("bcryptjs");
+const { PrismaPg } = require("@prisma/adapter-pg");
 // Prisma 7: the client is generated into YOUR project, not node_modules.
 // Adjust this path to the `output` in your schema.prisma generator block
 // (e.g. output = "../generated/prisma"  →  "../generated/prisma/client").
-import { PrismaClient } from "../generated/prisma/client.ts";
+const { PrismaClient } = require("../generated/prisma/client.ts");
 
 // Prisma 7 requires a driver adapter.
 const prisma = new PrismaClient({

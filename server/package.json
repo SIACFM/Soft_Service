@@ -6,12 +6,13 @@
   "scripts": {
   "dev": "tsx watch src/server.js",
   "start": "tsx src/server.js",
-  "test": "echo \"Error: no test specified\" && exit 1"
+  "db:migrate": "prisma7 migrate dev",
+  "db:generate": "prisma7 generate",
+  "db:seed": "prisma7 db seed"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",

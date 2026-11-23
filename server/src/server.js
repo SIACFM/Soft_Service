@@ -1,15 +1,17 @@
-const express = require('express');
+require("dotenv").config();
+const app = require("./app");
+const { prisma } = require("src/db");
 
-const app = express();
-const port = process.env.PORT || 3000;
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-app.get('/', (req, res) => {
-  res.json({ status: 'ok', message: 'Server is running gamed gdn :) ' });
-});
-
-app.listen(port, () => {
+const port = process.env.PORT || 5000;
+const server = app.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);
 });
+
+function shutdown() {
+  server.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
