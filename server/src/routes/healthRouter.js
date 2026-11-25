@@ -1,5 +1,5 @@
 const { Router } = require("express");
-const { prisma } = require("src/db");
+const { prisma } = require("../config/db");
 
 const router = Router();
 

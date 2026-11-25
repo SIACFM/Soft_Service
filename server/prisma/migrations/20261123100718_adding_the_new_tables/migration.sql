@@ -1,25 +1,19 @@
-/*
-  Warnings:
-
-  - You are about to drop the `User` table. If the table is not empty, all the data it contains will be lost.
-
-*/
--- CreateEnum
+-- CreateEnum user_role
 CREATE TYPE "user_role" AS ENUM ('admin', 'user');
 
--- CreateEnum
+-- CreateEnum permission_kind 
 CREATE TYPE "permission_kind" AS ENUM ('page', 'action');
 
--- CreateEnum
+-- CreateEnum ca_severity
 CREATE TYPE "ca_severity" AS ENUM ('critical', 'major', 'minor');
 
--- CreateEnum
+-- CreateEnum ca_status
 CREATE TYPE "ca_status" AS ENUM ('opened', 'in_progress', 'closed');
 
 -- DropTable
 DROP TABLE "User";
 
--- CreateTable
+-- CreateTable users
 CREATE TABLE "users" (
     "id" SERIAL NOT NULL,
     "name" TEXT NOT NULL,
@@ -36,7 +30,7 @@ CREATE TABLE "users" (
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable permissions
 CREATE TABLE "permissions" (
     "code" TEXT NOT NULL,
     "kind" "permission_kind" NOT NULL,
@@ -45,7 +39,7 @@ CREATE TABLE "permissions" (
     CONSTRAINT "permissions_pkey" PRIMARY KEY ("code")
 );
 
--- CreateTable
+-- CreateTable user_permissions
 CREATE TABLE "user_permissions" (
     "user_id" INTEGER NOT NULL,
     "permission_code" TEXT NOT NULL,
@@ -53,7 +47,7 @@ CREATE TABLE "user_permissions" (
     CONSTRAINT "user_permissions_pkey" PRIMARY KEY ("user_id","permission_code")
 );
 
--- CreateTable
+-- CreateTable projects
 CREATE TABLE "projects" (
     "id" SERIAL NOT NULL,
     "name" TEXT NOT NULL,
@@ -65,7 +59,7 @@ CREATE TABLE "projects" (
     CONSTRAINT "projects_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable project_users
 CREATE TABLE "project_users" (
     "project_id" INTEGER NOT NULL,
     "user_id" INTEGER NOT NULL,
@@ -73,7 +67,7 @@ CREATE TABLE "project_users" (
     CONSTRAINT "project_users_pkey" PRIMARY KEY ("project_id","user_id")
 );
 
--- CreateTable
+-- CreateTable services
 CREATE TABLE "services" (
     "id" SMALLSERIAL NOT NULL,
     "code" TEXT NOT NULL,
@@ -83,7 +77,7 @@ CREATE TABLE "services" (
     CONSTRAINT "services_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable project_services
 CREATE TABLE "project_services" (
     "project_id" INTEGER NOT NULL,
     "service_id" SMALLINT NOT NULL,
@@ -91,7 +85,7 @@ CREATE TABLE "project_services" (
     CONSTRAINT "project_services_pkey" PRIMARY KEY ("project_id","service_id")
 );
 
--- CreateTable
+-- CreateTable service_components
 CREATE TABLE "service_components" (
     "id" SERIAL NOT NULL,
     "service_id" SMALLINT NOT NULL,
@@ -103,7 +97,7 @@ CREATE TABLE "service_components" (
     CONSTRAINT "service_components_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable questions
 CREATE TABLE "questions" (
     "id" SERIAL NOT NULL,
     "component_id" INTEGER NOT NULL,
@@ -117,7 +111,7 @@ CREATE TABLE "questions" (
     CONSTRAINT "questions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable audits
 CREATE TABLE "audits" (
     "id" SERIAL NOT NULL,
     "audit_no" TEXT NOT NULL,
@@ -132,7 +126,7 @@ CREATE TABLE "audits" (
     CONSTRAINT "audits_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable audit_component_scores
 CREATE TABLE "audit_component_scores" (
     "audit_id" INTEGER NOT NULL,
     "component_id" INTEGER NOT NULL,
@@ -147,7 +141,7 @@ CREATE TABLE "audit_component_scores" (
     CONSTRAINT "audit_component_scores_pkey" PRIMARY KEY ("audit_id","component_id")
 );
 
--- CreateTable
+-- CreateTable audit_answers
 CREATE TABLE "audit_answers" (
     "id" SERIAL NOT NULL,
     "audit_id" INTEGER NOT NULL,
@@ -164,7 +158,7 @@ CREATE TABLE "audit_answers" (
     CONSTRAINT "audit_answers_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable answer_images
 CREATE TABLE "answer_images" (
     "id" SERIAL NOT NULL,
     "answer_id" INTEGER NOT NULL,
@@ -177,7 +171,7 @@ CREATE TABLE "answer_images" (
     CONSTRAINT "answer_images_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable corrective_actions
 CREATE TABLE "corrective_actions" (
     "id" SERIAL NOT NULL,
     "ca_no" TEXT NOT NULL,
@@ -197,7 +191,7 @@ CREATE TABLE "corrective_actions" (
     CONSTRAINT "corrective_actions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable ca_status_history
 CREATE TABLE "ca_status_history" (
     "id" SERIAL NOT NULL,
     "ca_id" INTEGER NOT NULL,
@@ -209,7 +203,7 @@ CREATE TABLE "ca_status_history" (
     CONSTRAINT "ca_status_history_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+-- CreateTable activity_logs
 CREATE TABLE "activity_logs" (
     "id" SERIAL NOT NULL,
     "user_id" INTEGER,
@@ -222,71 +216,73 @@ CREATE TABLE "activity_logs" (
 
     CONSTRAINT "activity_logs_pkey" PRIMARY KEY ("id")
 );
+ 
+ -- To Be Reviewed during development ya Gargoos :)
 
--- CreateIndex
+-- CreateIndex project_users_user_id_idx
 CREATE INDEX "project_users_user_id_idx" ON "project_users"("user_id");
 
--- CreateIndex
+-- CreateIndex services_code_key
 CREATE UNIQUE INDEX "services_code_key" ON "services"("code");
 
--- CreateIndex
+-- CreateIndex project_services_service_id_idx
 CREATE INDEX "project_services_service_id_idx" ON "project_services"("service_id");
 
--- CreateIndex
+-- CreateIndex service_components_service_id_sort_order_key
 CREATE UNIQUE INDEX "service_components_service_id_sort_order_key" ON "service_components"("service_id", "sort_order");
 
--- CreateIndex
+-- CreateIndex questions_code_key
 CREATE UNIQUE INDEX "questions_code_key" ON "questions"("code");
 
--- CreateIndex
+-- CreateIndex questions_component_id_sort_order_key
 CREATE UNIQUE INDEX "questions_component_id_sort_order_key" ON "questions"("component_id", "sort_order");
 
--- CreateIndex
+-- CreateIndex audits_audit_no_key
 CREATE UNIQUE INDEX "audits_audit_no_key" ON "audits"("audit_no");
 
--- CreateIndex
+-- CreateIndex audits_project_id_submitted_at_idx
 CREATE INDEX "audits_project_id_submitted_at_idx" ON "audits"("project_id", "submitted_at" DESC);
 
--- CreateIndex
+-- CreateIndex audits_auditor_id_idx
 CREATE INDEX "audits_auditor_id_idx" ON "audits"("auditor_id");
 
--- CreateIndex
+-- CreateIndex audit_component_scores_component_id_idx
 CREATE INDEX "audit_component_scores_component_id_idx" ON "audit_component_scores"("component_id");
 
--- CreateIndex
+-- CreateIndex audit_answers_question_id_idx
 CREATE INDEX "audit_answers_question_id_idx" ON "audit_answers"("question_id");
 
--- CreateIndex
+-- CreateIndex audit_answers_audit_id_question_id_key
 CREATE UNIQUE INDEX "audit_answers_audit_id_question_id_key" ON "audit_answers"("audit_id", "question_id");
 
--- CreateIndex
+-- CreateIndex answer_images_storage_key_key
 CREATE UNIQUE INDEX "answer_images_storage_key_key" ON "answer_images"("storage_key");
 
--- CreateIndex
+-- CreateIndex answer_images_answer_id_position_key
 CREATE UNIQUE INDEX "answer_images_answer_id_position_key" ON "answer_images"("answer_id", "position");
 
--- CreateIndex
+-- CreateIndex corrective_actions_ca_no_key
 CREATE UNIQUE INDEX "corrective_actions_ca_no_key" ON "corrective_actions"("ca_no");
 
--- CreateIndex
+-- CreateIndex corrective_actions_project_id_status_idx
 CREATE INDEX "corrective_actions_project_id_status_idx" ON "corrective_actions"("project_id", "status");
 
--- CreateIndex
+-- CreateIndex corrective_actions_audit_id_idx
 CREATE INDEX "corrective_actions_audit_id_idx" ON "corrective_actions"("audit_id");
 
--- CreateIndex
+-- CreateIndex corrective_actions_due_at_idx
 CREATE INDEX "corrective_actions_due_at_idx" ON "corrective_actions"("due_at");
 
--- CreateIndex
+-- CreateIndex ca_status_history_ca_id_idx
 CREATE INDEX "ca_status_history_ca_id_idx" ON "ca_status_history"("ca_id");
 
--- CreateIndex
+-- CreateIndex activity_logs_created_at_idx
 CREATE INDEX "activity_logs_created_at_idx" ON "activity_logs"("created_at");
 
--- CreateIndex
+-- CreateIndex activity_logs_user_id_created_at_idx
 CREATE INDEX "activity_logs_user_id_created_at_idx" ON "activity_logs"("user_id", "created_at");
 
--- CreateIndex
+-- CreateIndex activity_logs_action_created_at_idx
 CREATE INDEX "activity_logs_action_created_at_idx" ON "activity_logs"("action", "created_at");
 
 -- AddForeignKey

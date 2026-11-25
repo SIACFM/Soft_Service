@@ -1,9 +1,11 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { jwtSecret, jwtExpiresIn } = require('../config/config');
 
 const generateAccessToken = (userId) => {
-  return jwt.sign({ sub: userId }, process.env.ACCESS_TOKEN_SECRET, {
-    expiresIn: '15m',
+  return jwt.sign({ sub: String(userId) }, jwtSecret, {
+    algorithm: 'HS256',
+    expiresIn: jwtExpiresIn,
   });
 };
 
