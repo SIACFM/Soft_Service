@@ -4,11 +4,11 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-  "dev": "tsx watch src/server.js",
-  "start": "tsx src/server.js",
-  "db:migrate": "prisma7 migrate dev",
-  "db:generate": "prisma7 generate",
-  "db:seed": "prisma7 db seed"
+    "dev": "tsx watch src/server.js",
+    "start": "tsx src/server.js",
+    "db:migrate": "prisma7 migrate dev",
+    "db:generate": "prisma7 generate",
+    "db:seed": "prisma7 db seed"
   },
   "keywords": [],
   "author": "",
@@ -18,9 +18,12 @@
     "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-jwt": "^8.5.1",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1"
   },
   "devDependencies": {
