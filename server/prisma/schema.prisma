@@ -166,7 +166,6 @@ model ProjectService {
   audits  Audit[]
 
   @@id([projectId, serviceId])
-  @@index([serviceId])
   @@map("project_services")
 }
 
@@ -232,7 +231,6 @@ model Audit {
   cas             CorrectiveAction[]
 
   @@index([projectId, submittedAt(sort: Desc)])
-  @@index([auditorId])
   @@map("audits")
 }
 
@@ -254,7 +252,6 @@ model AuditComponentScore {
   component ServiceComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
 
   @@id([auditId, componentId])
-  @@index([componentId])
   @@map("audit_component_scores")
 }
 
@@ -279,7 +276,6 @@ model AuditAnswer {
   images    AnswerImage[]
 
   @@unique([auditId, questionId])
-  @@index([questionId])
   @@map("audit_answers")
 }
 
@@ -331,7 +327,6 @@ model CorrectiveAction {
 
   @@index([projectId, status])
   @@index([auditId])
-  @@index([dueAt])
   @@map("corrective_actions")
 }
 
@@ -368,7 +363,5 @@ model ActivityLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
-  @@index([userId, createdAt])
-  @@index([action, createdAt])
   @@map("activity_logs")
 }

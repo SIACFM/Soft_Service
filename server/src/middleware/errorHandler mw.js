@@ -11,6 +11,7 @@ function errorHandler(err, req, res, next) {
   if (err.status && err.status < 500) {
     return res.status(err.status).json({
       error: err.message,
+      ...(err.errorCode && { code: err.errorCode }),
       ...(err.details && { details: err.details }),
     });
   }

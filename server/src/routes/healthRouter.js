@@ -3,7 +3,6 @@ const { prisma } = require("../config/db");
 
 const router = Router();
 
-// Sprint 0 demo: proves the server runs AND the questions/weights load from the database.
 router.get("/", async (req, res) => {
   const service = await prisma.service.findUnique({
     where: { code: "housekeeping" },
