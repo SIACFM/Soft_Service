@@ -71,7 +71,7 @@ async function assertEmailFree(value, exceptId) {
 
 async function assertProjectsExist(ids) {
   const uniqueIds = [...new Set(ids)];
-  const count = await prisma.project.count({ where: { id: { in: uniqueIds } } });
+  const count = await prisma.project.count({ where: { id: { in: uniqueIds }, deletedAt: null } });
   if (count !== uniqueIds.length) throw httpError(400, "One or more projects do not exist.", undefined, "PROJECT_NOT_FOUND");
   return uniqueIds;
 }
@@ -147,12 +147,18 @@ router.patch("/:id", validate(idParams, "params"), validate(updateUserSchema), a
     data.lockedAt = null;
   }
   const changed = Object.keys(body).join(", ");
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: target.id }, data });
-    // New password or deactivation: end every session this user has open.
-    if (body.password || body.isActive === false) await revokeAllForUser(tx, target.id);
-    await logActivity(tx, req.user, "Edit user", "user", target.id, `${target.name}: ${changed}`);
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: target.id }, data });
+      // New password or deactivation: end every session this user has open.
+      if (body.password || body.isActive === false) await revokeAllForUser(tx, target.id);
+      await logActivity(tx, req.user, "Edit user", "user", target.id, `${target.name}: ${changed}`);
+    });
+  } catch (err) {
+    // Same safety net as create: the unique index has the final say if two edits race.
+    if (isUniqueViolation(err)) throw httpError(409, "Email already exists.", undefined, "EMAIL_TAKEN");
+    throw err;
+  }
   res.json(serializeUser(await reload(target.id)));
 });
 

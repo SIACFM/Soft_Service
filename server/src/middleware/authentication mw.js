@@ -52,4 +52,15 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+
+function requirePermission(...codes) {
+  return (req, res, next) => {
+    if (req.user.role === "admin") return next();
+    if (!codes.every((code) => req.user.permissions.has(code))) {
+      throw httpError(403, "You do not have permission to do this.", undefined, "PERMISSION_DENIED");
+    }
+    next();
+  };
+}
+
 module.exports = { authenticate, requireAdmin };

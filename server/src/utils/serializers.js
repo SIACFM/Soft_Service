@@ -2,7 +2,7 @@
 // it contains passwordHash.
 
 const USER_INCLUDE = {
-  projects: { include: { project: { select: { id: true, name: true } } } },
+  projects: { include: { project: { select: { id: true, name: true, deletedAt: true } } } },
   permissions: { select: { permissionCode: true } },
 };
 
@@ -20,7 +20,12 @@ function serializeUser(u) {
     createdAt: u.createdAt,
     // The Admin sees every project; only "user" accounts have an assignment list.
     allProjects: u.role === "admin",
-    projects: u.role === "admin" ? [] : (u.projects || []).map((pu) => pu.project),
+    projects:
+      u.role === "admin"
+        ? []
+        : (u.projects || [])
+            .filter((pu) => !pu.project.deletedAt) // a soft-deleted project disappears from his list
+            .map((pu) => ({ id: pu.project.id, name: pu.project.name })),
     permissions: (u.permissions || []).map((p) => p.permissionCode).sort(),
   };
 }
