@@ -19,6 +19,7 @@ const { serializeUser, USER_INCLUDE } = require("../utils/serializers");
 
 const router = Router();
 
+// login form-schema- ( email - password )
 const loginSchema = z.object({
   email: z.string({ error: "Email is required" }).trim().toLowerCase().pipe(z.email("Enter a valid email").max(254)),
   password: z.string({ error: "Password is required" }).min(1, "Password is required").max(200),
@@ -32,33 +33,40 @@ const sessionResponse = (user) => ({
   user: serializeUser(user),
 });
 
-const lockedError = () =>
-  httpError(403, "Account locked after 5 wrong attempts. Ask the Admin to unlock it.", undefined, "ACCOUNT_LOCKED");
+// Account lock after the 5 wrong attempts, preventing brutforce attacks
+const lockedError = () => httpError(
+  403, 
+  "Account locked after 5 wrong attempts. Ask the Admin to unlock it.", 
+  undefined, 
+  "ACCOUNT_LOCKED"
+);
 
+
+// Login endpoint that recieve the login schema defined above and entered by user ( email - password )
 router.post("/login", validate(loginSchema), async (req, res) => {
   const { email, password } = req.valid.body;
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
     include: USER_INCLUDE,
   });
-
   // Always run bcrypt, even for an unknown email, so response time reveals nothing.
   const passwordMatches = await verifyPassword(password, user?.passwordHash);
-
   if (!user) throw httpError(401, "Incorrect email or password.", undefined, "INVALID_CREDENTIALS");
   if (user.lockedAt) throw lockedError();
   if (!user.isActive) throw httpError(403, "This account is deactivated.", undefined, "ACCOUNT_DEACTIVATED");
-
   if (!passwordMatches) {
-    // Increment inside the database (atomic): two parallel wrong guesses both count.
-    const { failedAttempts } = await prisma.user.update({
+    // Increment inside the database: two parallel wrong guesses both count.
+      const { failedAttempts } = await prisma.user.update({
       where: { id: user.id },
       data: { failedAttempts: { increment: 1 } },
       select: { failedAttempts: true },
     });
     const attemptsLeft = Math.max(0, maxFailedAttempts - failedAttempts);
     if (attemptsLeft === 0) {
-      await prisma.user.updateMany({ where: { id: user.id, lockedAt: null }, data: { lockedAt: new Date() } });
+      await prisma.user.updateMany({ 
+        where: { id: user.id, lockedAt: null }, 
+        data: { lockedAt: new Date() } 
+      });
       throw lockedError();
     }
     throw httpError(
@@ -68,17 +76,16 @@ router.post("/login", validate(loginSchema), async (req, res) => {
       "INVALID_CREDENTIALS",
     );
   }
-
   if (user.failedAttempts > 0) {
     await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0 } });
   }
-
   const { token } = await issueRefreshToken(prisma, user.id); // new login = new session family
   setRefreshCookie(res, token);
   res.json(sessionResponse(user));
 });
 
-// Trade the refresh cookie for a new access token AND a new refresh cookie.
+
+// Trade the refresh cookie for a new access token AND a new refresh cookie endpoint
 router.post("/refresh", async (req, res) => {
   const raw = req.cookies?.[refreshCookieName];
   try {

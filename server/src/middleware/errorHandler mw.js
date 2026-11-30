@@ -1,7 +1,11 @@
+// Error handler middlewares
+
+// 404 not found errors handler 
 function notFound(req, res) {
   res.status(404).json({ error: "Not found" });
 }
 
+// Type errors handler
 function errorHandler(err, req, res, next) {
   
   if (err.type === "entity.parse.failed") {
@@ -16,6 +20,7 @@ function errorHandler(err, req, res, next) {
     });
   }
 
+  // Database error handler
   const pgCode = err.code || err.cause?.originalCode || err.cause?.code;
 
   if (err.code === "P2002" || pgCode === "23505") {
