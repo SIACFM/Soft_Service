@@ -1,23 +1,17 @@
-/**
+/*
  * prisma/seed.ts — SIAC FM Soft Services Audit System, Phase 1 (Housekeeping)
  *
- * Seeds the reference data the app cannot run without:
+ * Seeds the database with:
  *   1. the 7 permissions
  *   2. the Housekeeping service
  *   3. its 7 components (weights total 100%) and 76 questions
  *   4. the single Admin account
- *
- * Safe to re-run: existing rows are left untouched (nothing is overwritten), so edits
- * the Soft Services Manager made directly in the database are never reverted.
- *
- * Arabic texts are a DRAFT translation: have the Soft Services Manager approve them.
+ *   Run with `node server/prisma/seed.js` (or `npm run seed`).
  */
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const { PrismaPg } = require("@prisma/adapter-pg");
-// Prisma 7: the client is generated into YOUR project, not node_modules.
 // Adjust this path to the `output` in your schema.prisma generator block
-// (e.g. output = "../generated/prisma"  →  "../generated/prisma/client").
 const { PrismaClient } = require("../generated/prisma/client.ts");
 
 // Prisma 7 requires a driver adapter.
@@ -41,7 +35,9 @@ const PERMISSIONS = [
 // ───────────────────────────── Service ─────────────────────────────
 const SERVICE = { code: "housekeeping", nameEn: "Housekeeping", nameAr: "النظافة" };
 
+
 // ───────────────────── Components & questions ─────────────────────
+
 // Question tuple: [code, English, Arabic, weight 1-5]. Order = sort_order.
 /** @typedef {[string, string, string, number]} Q */
 /** @typedef {{ nameEn: string; nameAr: string; weight: number; questions: Q[] }} Component */

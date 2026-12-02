@@ -18,7 +18,6 @@ function serializeUser(u) {
     isActive: u.isActive,
     isLocked: Boolean(u.lockedAt),
     createdAt: u.createdAt,
-    // The Admin sees every project; only "user" accounts have an assignment list.
     allProjects: u.role === "admin",
     projects:
       u.role === "admin"
