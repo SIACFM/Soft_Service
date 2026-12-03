@@ -1,6 +1,6 @@
 const { z } = require("zod");
 const { id } = require("./commonValidator");
-const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require("../utils/password");
+const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require("../utils/passwordUtils");
 
 const name = z.string({ error: "Name is required" }).trim().min(1, "Name is required").max(100);
 

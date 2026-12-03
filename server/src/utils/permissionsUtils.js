@@ -1,5 +1,5 @@
-const { prisma } = require("../config/db");
-const { httpError } = require("./httpError");
+const { prisma } = require("../config/database");
+const { httpError } = require("./httpErrorUtils");
 
 // Baseline capabilities of a NEW regular user. Same as the prototype: all 4 pages,
 // submit audit, submit CA. Closing/editing a CA status is NOT here on purpose: the SRS

@@ -1,5 +1,5 @@
 const { Router } = require("express");
-const { authenticate, requireAdmin } = require("../middleware/authentication mw");
+const { authenticate, requireAdmin } = require("../middleware/authenticationMiddleware");
 const { listPermissions } = require("../controllers/permissionController");
 
 const router = Router();
