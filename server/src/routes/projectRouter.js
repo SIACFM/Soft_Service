@@ -1,6 +1,6 @@
 const { Router } = require("express");
-const { authenticate, requireAdmin } = require("../middleware/authentication mw");
-const { validate } = require("../middleware/validate mw");
+const { authenticate, requireAdmin } = require("../middleware/authenticationMiddleware");
+const { validate } = require("../middleware/validateMiddleware");
 const { idParams } = require("../validators/commonValidator");
 const { createProjectSchema, updateProjectSchema } = require("../validators/projectValidator");
 const {

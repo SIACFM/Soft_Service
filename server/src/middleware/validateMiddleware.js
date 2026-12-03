@@ -1,4 +1,4 @@
-const { httpError } = require("../utils/httpError");
+const { httpError } = require("../utils/httpErrorUtils");
 
 // validate(schema)            → checks req.body
 // validate(schema, "params")  → checks req.params   (also "query")

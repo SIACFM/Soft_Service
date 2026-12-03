@@ -8,7 +8,7 @@ const authRoutes = require("./routes/authenticationRouter");
 const usersRoutes = require("./routes/userRouter");
 const projectsRoutes = require("./routes/projectRouter");
 const permissionsRoutes = require("./routes/permissionsRouter");
-const { notFound, errorHandler } = require("./middleware/errorHandler mw");
+const { notFound, errorHandler } = require("./middleware/errorHandlerMiddleware");
 
 const app = express();
 
