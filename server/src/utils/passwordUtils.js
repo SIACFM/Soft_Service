@@ -1,14 +1,12 @@
 const bcrypt = require("bcryptjs");
-
 const BCRYPT_COST = 12;
-
 // SRS: 8+ characters with letters, numbers and a special character.
 // bcrypt only reads the first 72 BYTES (not characters; an Arabic letter is 2 bytes),
 // so the limit is measured in bytes. Anything longer would be silently truncated.
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 const PASSWORD_RULE_MESSAGE =
   "Password must be at least 8 characters with letters, numbers and special characters.";
-
+  
 function isStrongPassword(password) {
   return (
     typeof password === "string" &&

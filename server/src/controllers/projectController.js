@@ -1,20 +1,23 @@
 const projectService = require("../services/projectService");
 
 async function listProjects(req, res) {
-  res.json(await projectService.listProjects(req.user));
+  const listingProjects = await projectService.listProjects(req.user);
+  res.json(listingProjects);
 }
 
 async function getProject(req, res) {
-  res.json(await projectService.getProject(req.user, req.valid.params.id));
+  const gettingproject = await projectService.getProject(req.user, req.valid.params.id);
+  res.json(gettingproject);
 }
 
 async function createProject(req, res) {
-  const project = await projectService.createProject(req.user, req.valid.body);
-  res.status(201).json(project);
+  const creatingproject = await projectService.createProject(req.user, req.valid.body);
+  res.status(201).json(creatingproject);
 }
 
 async function updateProject(req, res) {
-  res.json(await projectService.updateProject(req.user, req.valid.params.id, req.valid.body));
+  const updatingproject = await projectService.updateProject(req.user, req.valid.params.id, req.valid.body);
+  res.json(updatingproject);
 }
 
 async function deleteProject(req, res) {

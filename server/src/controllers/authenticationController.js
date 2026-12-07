@@ -20,16 +20,15 @@ async function refresh(req, res) {
   }
 }
 
-// Needs no access token: an expired one must still be able to log out.
 async function logout(req, res) {
   await authenticationService.logout(readRefreshCookie(req));
-  clearRefreshCookie(res); // even if the token was already revoked or expired
+  clearRefreshCookie(res);
   res.status(204).end();
 }
 
-// The front end calls this on page load (after /refresh) to know who is signed in.
 async function getCurrentUser(req, res) {
-  res.json(await authenticationService.getCurrentUser(req.user.id));
+  const user = await authenticationService.getCurrentUser(req.user.id);
+  res.json(user);
 }
 
 module.exports = { login, refresh, logout, getCurrentUser };

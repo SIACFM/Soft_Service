@@ -100,17 +100,15 @@ async function getUserById(userId) {
 }
 
 async function createUser(actor, { name, email, phone, password, isActive, projectIds }) {
-  // 1) Friendly checks first, so the Admin gets a clear message.
   await assertEmailIsFree(email);
   const projects = await resolveExistingProjectIds(projectIds);
   const permissions = await resolveExistingPermissionCodes(DEFAULT_PERMISSIONS);
   const passwordHash = await hashPassword(password);
-
   // 2) One transaction: the user, his projects, his permissions and the log line.
   // 3) The unique index is the real guarantee if two Admin clicks race past step 1.
   const user = await onUniqueViolation(emailTakenError, () =>
     prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
+      const createdUser = await tx.user.create({
         data: {
           name,
           email,
@@ -118,13 +116,18 @@ async function createUser(actor, { name, email, phone, password, isActive, proje
           passwordHash,
           role: ROLES.USER,
           isActive,
-          projects: { create: projects.map((projectId) => ({ projectId })) },
-          permissions: { create: permissions.map((permissionCode) => ({ permissionCode })) },
+          projects: { 
+            create: projects.map((projectId) => ({ projectId })) 
+          },
+          permissions: { 
+            create: permissions.map((permissionCode) => ({ 
+              permissionCode })) 
+            },
         },
         include: USER_INCLUDE,
       });
-      await logActivity(tx, actor, "Create user", "user", created.id, `${created.name} <${created.email}>`);
-      return created;
+      await logActivity(tx, actor, "Create user", "user", createdUser.id, `${createdUser.name} <${createdUser.email}>`);
+      return createdUser;
     }),
   );
   return serializeUser(user);

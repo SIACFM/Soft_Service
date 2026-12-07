@@ -15,14 +15,18 @@ const { USER_INCLUDE } = require("../utils/prismaIncludesUtils");
 const { serializeUser } = require("../utils/serializersUtils");
 
 // ── queries ──
-const findActiveUserById = (userId) =>
-  prisma.user.findFirst({ where: { id: userId, deletedAt: null }, include: USER_INCLUDE });
+async function findActiveUserById(userId) {
+  return await prisma.user.findFirst({ 
+    where: { id: userId, deletedAt: null }, 
+    include: USER_INCLUDE });
+}
 
-const findActiveUserByEmail = (email) =>
-  prisma.user.findFirst({
+async function findActiveUserByEmail(email) {
+  return await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
     include: USER_INCLUDE,
   });
+}
 
 // Increments inside the database so two parallel wrong guesses both count.
 async function countFailedAttempt(userId) {
@@ -34,8 +38,12 @@ async function countFailedAttempt(userId) {
   return failedAttempts;
 }
 
-const lockAccount = (userId) =>
-  prisma.user.updateMany({ where: { id: userId, lockedAt: null }, data: { lockedAt: new Date() } });
+async function lockAccount(userId) {
+  await prisma.user.update({ 
+    where: { id: userId, lockedAt: null }, 
+    data: { lockedAt: new Date() } 
+  });
+}
 
 async function resetFailedAttempts(user) {
   if (user.failedAttempts === 0) return;
@@ -45,7 +53,7 @@ async function resetFailedAttempts(user) {
 // ── rules ──
 const canHaveSession = (user) => Boolean(user) && user.isActive && !user.lockedAt;
 
-function assertUserCanSignIn(user) {
+async function assertUserCanSignIn(user) {
   if (!user) throw invalidCredentialsError();
   if (user.lockedAt) throw accountLockedError();
   if (!user.isActive) throw accountDeactivatedError();
@@ -99,13 +107,11 @@ function parseAccessToken(token) {
 // ── use cases ──
 async function login(email, password) {
   const user = await findActiveUserByEmail(email);
-  // Always run bcrypt, even for an unknown email, so response time reveals nothing.
   const passwordMatches = await verifyPassword(password, user?.passwordHash);
   if (!passwordMatches) await rejectWrongPassword(user);
-
-  assertUserCanSignIn(user);
+  await assertUserCanSignIn(user);
   await resetFailedAttempts(user);
-  return startSession(user); // new login = new session family
+  return startSession(user); 
 }
 
 // Trades a refresh token for a new access token AND a new refresh token.

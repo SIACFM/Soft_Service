@@ -1,8 +1,6 @@
 // Decides what leaves the API. Never send a raw Prisma user: it contains passwordHash.
 const { ROLES } = require("../constants/roles");
-
 const isAdminRole = (user) => user.role === ROLES.ADMIN;
-
 // A soft-deleted project disappears from the user's list.
 const serializeAssignedProjects = (user) =>
   (user.projects || [])
@@ -47,5 +45,4 @@ function serializeProject(project) {
     ...(project._count && { counts: { audits: project._count.audits, cas: project._count.cas } }),
   };
 }
-
 module.exports = { serializeUser, serializeProject };

@@ -15,20 +15,16 @@ const cfg = require("../config/config");
 const { httpError } = require("./httpErrorUtils");
 
 // ───────────── access token ─────────────
-
 const generateAccessToken = (userId) =>
   jwt.sign({ sub: String(userId) }, cfg.accessTokenSecret, {
     algorithm: "HS256",
     expiresIn: cfg.accessTokenTtlSeconds,
   });
-
 const verifyAccessToken = (token) =>
   jwt.verify(token, cfg.accessTokenSecret, { algorithms: ["HS256"] });
 
 // ───────────── refresh token ─────────────
-
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
-
 // `db` is prisma or a transaction client.
 async function issueRefreshToken(db, userId, familyId = crypto.randomUUID()) {
   const token = crypto.randomBytes(40).toString("hex");
@@ -42,10 +38,8 @@ async function issueRefreshToken(db, userId, familyId = crypto.randomUUID()) {
   });
   return { token, familyId };
 }
-
 const revokeFamily = (familyId) =>
   prisma.refreshToken.updateMany({ where: { familyId }, data: { revoked: true } });
-
 // Call inside the same transaction as the change that requires it (password reset,
 // deactivate, delete) so the user is signed out everywhere or nowhere.
 const revokeAllForUser = (db, userId) =>
@@ -84,20 +78,16 @@ const cleanupExpiredRefreshTokens = () =>
   prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
 
 // ───────────── cookie ─────────────
-
 const cookieOptions = () => ({
   httpOnly: true, // JavaScript on the page cannot read it (XSS cannot steal it)
   secure: cfg.cookie.secure,
   sameSite: cfg.cookie.sameSite,
   path: cfg.refreshCookiePath, // sent only to /api/auth/*, not to every API call
 });
-
 const setRefreshCookie = (res, token) =>
   res.cookie(cfg.refreshCookieName, token, { ...cookieOptions(), maxAge: cfg.refreshTokenTtlMs });
-
 // clearCookie only works if path/secure/sameSite match the ones used to set it.
 const clearRefreshCookie = (res) => res.clearCookie(cfg.refreshCookieName, cookieOptions());
-
 module.exports = {
   generateAccessToken,
   verifyAccessToken,

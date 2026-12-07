@@ -91,7 +91,6 @@ async function createProject(actor, { name, type, location, targetScore }) {
 async function updateProject(actor, projectId, changes) {
   const project = await findVisibleProject(actor, projectId);
   if (changes.name) await assertNameIsFree(changes.name, project.id);
-
   await onUniqueViolation(projectNameTakenError, () =>
     prisma.$transaction(async (tx) => {
       await tx.project.update({ where: { id: project.id }, data: changes });
