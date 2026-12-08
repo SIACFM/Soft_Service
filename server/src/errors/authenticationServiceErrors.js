@@ -1,8 +1,8 @@
 const { maxFailedAttempts } = require("../config/config");
 const { httpError } = require("../utils/httpErrorUtils");
 
-const sessionExpiredError = () =>
-  httpError(401, "Session expired. Please sign in again.", undefined, "SESSION_EXPIRED");
+const refreshTokenInvalidError = () =>
+  httpError(401, "Please sign in again.", undefined, "INVALID");
 
 const accountLockedError = () =>
   httpError(
@@ -34,7 +34,7 @@ const invalidAccessTokenError = () =>
   httpError(401, "Invalid token. Please sign in again.", undefined, "ACCESS_TOKEN_INVALID");
 
 module.exports = {
-  sessionExpiredError,
+  refreshTokenInvalidError,
   accountLockedError,
   accountDeactivatedError,
   invalidCredentialsError,

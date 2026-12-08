@@ -3,17 +3,17 @@ const { readRefreshCookie, setRefreshCookie, clearRefreshCookie } = require("../
 
 async function login(req, res) {
   const { email, password } = req.valid.body;
-  const { session, refreshToken } = await authenticationService.login(email, password);
+  const { authResponse, refreshToken } = await authenticationService.login(email, password);
   setRefreshCookie(res, refreshToken);
-  res.json(session);
+  res.json(authResponse);
 }
 
 // Trades the refresh cookie for a new access token AND a new refresh cookie.
 async function refresh(req, res) {
   try {
-    const { session, refreshToken } = await authenticationService.refresh(readRefreshCookie(req));
+    const { authResponse, refreshToken } = await authenticationService.refresh(readRefreshCookie(req));
     setRefreshCookie(res, refreshToken);
-    res.json(session);
+    res.json(authResponse);
   } catch (err) {
     if (err.status === 401) clearRefreshCookie(res); // a dead cookie is useless; drop it
     throw err;

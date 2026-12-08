@@ -29,8 +29,8 @@ function assertNotAdmin(user, createError) {
 
 const emailChanged = (user, newEmail) => Boolean(newEmail) && newEmail.toLowerCase() !== user.email.toLowerCase();
 
-// A new password or a deactivation ends every session the user has open.
-const mustEndSessions = (changes) => Boolean(changes.password) || changes.isActive === false;
+// A new password or a deactivation ends every refresh token the user has open.
+const mustRevokeRefreshTokens = (changes) => Boolean(changes.password) || changes.isActive === false;
 
 // ── queries ──
 async function findActiveUserOrFail(userId) {
@@ -143,7 +143,7 @@ async function updateUser(actor, userId, changes) {
   await onUniqueViolation(emailTakenError, () =>
     prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: target.id }, data });
-      if (mustEndSessions(changes)) await revokeAllForUser(tx, target.id);
+      if (mustRevokeRefreshTokens(changes)) await revokeAllForUser(tx, target.id);
       await logActivity(tx, actor, "Edit user", "user", target.id, `${target.name}: ${Object.keys(changes).join(", ")}`);
     }),
   );

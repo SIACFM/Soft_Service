@@ -3,12 +3,12 @@
 //  ACCESS token   JWT, 30 min. Sent as "Authorization: Bearer <jwt>" and kept in memory only.
 //  REFRESH token  random string, 1 week. Only its SHA-256 hash is stored. It is single-use:
 //                 every refresh swaps it for a new one ("rotation"); using an old one again
-//                 means it was copied -> the whole login session (family) is revoked.
+//                 means it was copied -> the whole login token family is revoked.
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { prisma } = require("../config/database");
 const cfg = require("../config/config");
-const { sessionExpiredError } = require("../errors/authenticationServiceErrors");
+const { refreshTokenInvalidError } = require("../errors/authenticationServiceErrors");
 
 // ───────────── access token ─────────────
 const generateAccessToken = (userId) =>
@@ -47,8 +47,8 @@ const revokeFamily = (familyId) =>
 const revokeAllForUser = (db, userId) =>
   db.refreshToken.updateMany({ where: { userId, revoked: false }, data: { revoked: true } });
 
-// Ends the session the raw token belongs to. Unknown tokens are ignored.
-async function revokeSessionOfToken(rawToken) {
+// Ends the token family the raw token belongs to. Unknown tokens are ignored.
+async function revokeFamilyByRefreshToken(rawToken) {
   const record = await findRefreshTokenRecord(rawToken);
   if (record) await revokeFamily(record.familyId);
 }
@@ -58,22 +58,22 @@ const claimRefreshToken = (recordId) =>
   prisma.refreshToken.updateMany({ where: { id: recordId, revoked: false }, data: { revoked: true } });
 
 // Validates a refresh token and marks it used. Returns who it belonged to.
-// Throws 401 SESSION_EXPIRED for anything wrong.
+// Throws 401 REFRESH_TOKEN_INVALID for anything wrong.
 async function consumeRefreshToken(rawToken) {
   const record = await findRefreshTokenRecord(rawToken);
-  if (!record) throw sessionExpiredError();
+  if (!record) throw refreshTokenInvalidError();
 
-  // An already-used token is presented again: someone has a copy. Kill the session.
+  // An already-used token is presented again: someone has a copy. Kill the token family.
   if (record.revoked) {
     await revokeFamily(record.familyId);
-    throw sessionExpiredError();
+    throw refreshTokenInvalidError();
   }
-  if (record.expiresAt <= new Date()) throw sessionExpiredError();
+  if (record.expiresAt <= new Date()) throw refreshTokenInvalidError();
 
   const claimed = await claimRefreshToken(record.id);
   if (claimed.count !== 1) {
     await revokeFamily(record.familyId);
-    throw sessionExpiredError();
+    throw refreshTokenInvalidError();
   }
   return { userId: record.userId, familyId: record.familyId };
 }
@@ -89,6 +89,6 @@ module.exports = {
   consumeRefreshToken,
   revokeFamily,
   revokeAllForUser,
-  revokeSessionOfToken,
+  revokeFamilyByRefreshToken,
   cleanupExpiredRefreshTokens,
 };

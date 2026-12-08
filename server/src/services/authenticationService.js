@@ -1,7 +1,7 @@
 const { prisma } = require("../config/database");
 const { accessTokenTtlSeconds, maxFailedAttempts } = require("../config/config");
 const {
-  sessionExpiredError,
+  refreshTokenInvalidError,
   accountLockedError,
   accountDeactivatedError,
   invalidCredentialsError,
@@ -51,7 +51,7 @@ async function resetFailedAttempts(user) {
 }
 
 // ── rules ──
-const canHaveSession = (user) => Boolean(user) && user.isActive && !user.lockedAt;
+const canAuthenticate = (user) => Boolean(user) && user.isActive && !user.lockedAt;
 
 async function assertUserCanSignIn(user) {
   if (!user) throw invalidCredentialsError();
@@ -72,19 +72,19 @@ async function rejectWrongPassword(user) {
   throw wrongPasswordError(attemptsLeft);
 }
 
-// ── sessions ──
+// ── token issuing ──
 // The refresh token is NOT part of the body: the controller puts it in a cookie.
-const buildSessionBody = (user) => ({
+const buildAuthResponse = (user) => ({
   accessToken: tokenService.generateAccessToken(user.id),
   tokenType: "Bearer",
   expiresIn: accessTokenTtlSeconds,
   user: serializeUser(user),
 });
 
-// Starts a new session, or continues an existing one when a familyId is given.
-async function startSession(user, familyId) {
+// Starts a new token family, or continues an existing one when a familyId is given.
+async function issueTokenPair(user, familyId) {
   const { token } = await tokenService.issueRefreshToken(prisma, user.id, familyId);
-  return { session: buildSessionBody(user), refreshToken: token };
+  return { authResponse: buildAuthResponse(user), refreshToken: token };
 }
 
 // ── access token → request user ──
@@ -111,24 +111,24 @@ async function login(email, password) {
   if (!passwordMatches) await rejectWrongPassword(user);
   await assertUserCanSignIn(user);
   await resetFailedAttempts(user);
-  return startSession(user); 
+  return issueTokenPair(user); 
 }
 
 // Trades a refresh token for a new access token AND a new refresh token.
 async function refresh(rawRefreshToken) {
-  if (!rawRefreshToken) throw sessionExpiredError();
+  if (!rawRefreshToken) throw refreshTokenInvalidError();
 
   const { userId, familyId } = await tokenService.consumeRefreshToken(rawRefreshToken);
   const user = await findActiveUserById(userId);
-  if (!canHaveSession(user)) {
+  if (!canAuthenticate(user)) {
     await tokenService.revokeFamily(familyId);
-    throw sessionExpiredError();
+    throw refreshTokenInvalidError();
   }
-  return startSession(user, familyId); // same session, new token
+  return issueTokenPair(user, familyId); // same Token family, new token
 }
 
 async function logout(rawRefreshToken) {
-  if (rawRefreshToken) await tokenService.revokeSessionOfToken(rawRefreshToken);
+  if (rawRefreshToken) await tokenService.revokeFamilyByRefreshToken(rawRefreshToken);
 }
 
 async function getCurrentUser(userId) {
@@ -143,7 +143,7 @@ async function authenticateAccessToken(token) {
     where: { id: userId, deletedAt: null },
     include: { permissions: { select: { permissionCode: true } } },
   });
-  if (!canHaveSession(user)) throw sessionExpiredError();
+  if (!canAuthenticate(user)) throw refreshTokenInvalidError();
 
   return {
     id: user.id,
