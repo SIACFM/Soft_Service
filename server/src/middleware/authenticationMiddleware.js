@@ -21,14 +21,14 @@ async function authenticate(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  if (req.user.role !== ROLES.ADMIN) throw adminRequiredError();
+  if (req.user?.role !== ROLES.ADMIN) throw adminRequiredError();
   next();
 }
 
 function requirePermission(...codes) {
   return (req, res, next) => {
-    if (req.user.role === ROLES.ADMIN) return next();
-    if (!codes.every((code) => req.user.permissions.has(code))) {
+    if (req.user?.role === ROLES.ADMIN) return next();
+    if (!codes.every((code) => req.user?.permissions.has(code))) {
       throw permissionDeniedError();
     }
     next();

@@ -12,9 +12,8 @@ const {
 } = require("../controllers/projectController");
 
 const router = Router();
-
 // Everyone signed in may READ projects (only those in their scope).
-// Only the Admin may create, edit or delete.
+// Only the Admin can create, edit or delete.
 router.use(authenticate);
 
 router.get("/", listProjects);

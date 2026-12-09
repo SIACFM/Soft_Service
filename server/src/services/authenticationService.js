@@ -39,7 +39,7 @@ async function countFailedAttempt(userId) {
 }
 
 async function lockAccount(userId) {
-  await prisma.user.update({ 
+  await prisma.user.updateMany({ 
     where: { id: userId, lockedAt: null }, 
     data: { lockedAt: new Date() } 
   });
@@ -53,10 +53,16 @@ async function resetFailedAttempts(user) {
 // ── rules ──
 const canAuthenticate = (user) => Boolean(user) && user.isActive && !user.lockedAt;
 
-async function assertUserCanSignIn(user) {
-  if (!user) throw invalidCredentialsError();
-  if (user.lockedAt) throw accountLockedError();
-  if (!user.isActive) throw accountDeactivatedError();
+async function assertUserIsEligibleForSignIn(user) {
+if (!user) {
+throw invalidCredentialsError();
+}
+if (user.lockedAt !== null) {
+throw accountLockedError();
+}
+if (!user.isActive) {
+throw accountDeactivatedError();
+}
 }
 
 // Always throws: 401 with the attempts left, or 403 when this was the last allowed attempt.
@@ -109,7 +115,7 @@ async function login(email, password) {
   const user = await findActiveUserByEmail(email);
   const passwordMatches = await verifyPassword(password, user?.passwordHash);
   if (!passwordMatches) await rejectWrongPassword(user);
-  await assertUserCanSignIn(user);
+  await assertUserIsEligibleForSignIn(user);
   await resetFailedAttempts(user);
   return issueTokenPair(user); 
 }

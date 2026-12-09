@@ -4,7 +4,7 @@ const { HOUSEKEEPING_SERVICE_CODE } = require("../constants/serviceCodes");
 const sum = (items, getValue) => items.reduce((total, item) => total + getValue(item), 0);
 
 async function summarizeService(service) {
-  return {
+  return await {
     components: service.components.length,
     questions: sum(service.components, (component) => component._count.questions),
     totalWeight: sum(service.components, (component) => Number(component.weight)),
@@ -25,7 +25,7 @@ async function findHousekeepingWithComponents() {
 
 async function getHealth() {
   const service = await findHousekeepingWithComponents();
-  return {
+  return await {
     status: "Ok",
     database: "Connected",
     housekeeping: service && summarizeService(service),

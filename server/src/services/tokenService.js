@@ -42,8 +42,7 @@ async function issueRefreshToken(db, userId, familyId = crypto.randomUUID()) {
 const revokeFamily = (familyId) =>
   prisma.refreshToken.updateMany({ where: { familyId }, data: { revoked: true } });
 
-// Call inside the same transaction as the change that requires it (password reset,
-// deactivate, delete) so the user is signed out everywhere or nowhere.
+// Call inside the same transaction as the change that requires it (password reset, deactivate, delete) so the user is signed out everywhere or nowhere.
 const revokeAllForUser = (db, userId) =>
   db.refreshToken.updateMany({ where: { userId, revoked: false }, data: { revoked: true } });
 

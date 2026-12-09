@@ -101,9 +101,11 @@ async function getUserById(userId) {
 
 async function createUser(actor, { name, email, phone, password, isActive, projectIds }) {
   await assertEmailIsFree(email);
-  const projects = await resolveExistingProjectIds(projectIds);
-  const permissions = await resolveExistingPermissionCodes(DEFAULT_PERMISSIONS);
-  const passwordHash = await hashPassword(password);
+  const [projects, permissions, passwordHash] = await Promise.all([
+    resolveExistingProjectIds(projectIds),
+    resolveExistingPermissionCodes(DEFAULT_PERMISSIONS),
+    hashPassword(password),
+  ]);
   // 2) One transaction: the user, his projects, his permissions and the log line.
   // 3) The unique index is the real guarantee if two Admin clicks race past step 1.
   const user = await onUniqueViolation(emailTakenError, () =>
@@ -120,8 +122,7 @@ async function createUser(actor, { name, email, phone, password, isActive, proje
             create: projects.map((projectId) => ({ projectId })) 
           },
           permissions: { 
-            create: permissions.map((permissionCode) => ({ 
-              permissionCode })) 
+            create: permissions.map((permissionCode) => ({ permissionCode })) 
             },
         },
         include: USER_INCLUDE,
