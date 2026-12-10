@@ -26,12 +26,12 @@ const hashToken = (token) => crypto.createHash("sha256").update(token).digest("h
 const findRefreshTokenRecord = (rawToken) =>
   prisma.refreshToken.findUnique({ where: { tokenHash: hashToken(rawToken) } });
 
-async function issueRefreshToken(db, userId, familyId = crypto.randomUUID()) {
+async function issueRefreshToken(db, userId) {
   const token = crypto.randomBytes(40).toString("hex");
   await db.refreshToken.create({
     data: {
       tokenHash: hashToken(token),
-      familyId,
+      familyId: crypto.randomUUID(),
       userId,
       expiresAt: new Date(Date.now() + cfg.refreshTokenTtlMs),
     },

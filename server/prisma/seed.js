@@ -233,6 +233,7 @@ async function seedAdmin() {
     data: {
       name: process.env.ADMIN_NAME?.trim() || "Admin",
       email,
+      phone: process.env.ADMIN_PHONE?.trim() || "01229413779",
       passwordHash: await bcrypt.hash(password, 12),
       role: "admin",
     },

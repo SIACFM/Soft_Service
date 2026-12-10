@@ -125,7 +125,6 @@ async function createUser(actor, { name, email, phone, password, isActive, proje
             create: permissions.map((permissionCode) => ({ permissionCode })) 
             },
         },
-        include: USER_INCLUDE,
       });
       await logActivity(tx, actor, "Create user", "user", createdUser.id, `${createdUser.name} <${createdUser.email}>`);
       return createdUser;

@@ -18,13 +18,12 @@ const { serializeUser } = require("../utils/serializersUtils");
 async function findActiveUserById(userId) {
   return await prisma.user.findFirst({ 
     where: { id: userId, deletedAt: null }, 
-    include: USER_INCLUDE });
+  });
 }
 
 async function findActiveUserByEmail(email) {
   return await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
-    include: USER_INCLUDE,
   });
 }
 

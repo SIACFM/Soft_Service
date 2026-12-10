@@ -1,5 +1,4 @@
 const authenticationService = require("../services/authenticationService");
-const { readRefreshCookie, setRefreshCookie, clearRefreshCookie } = require("../utils/refreshCookieUtils");
 
 async function login(req, res) {
   const { email, password } = req.valid.body;

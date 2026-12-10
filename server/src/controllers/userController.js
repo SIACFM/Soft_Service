@@ -5,19 +5,16 @@ async function listUsers(req, res) {
 }
 
 async function getUserById(req, res) {
-
   res.json(await userService.getUserById(req.valid.params.id));
 }
 
 async function createUser(req, res) {
-  const { name, email, password, role , phone} = req.valid.body;
-  const user = await userService.createUser(req.user, { name, email, password, role , phone});
+  const user = await userService.createUser(req.user, req.valid.body);
   res.status(201).json(user);
 }
 
 async function updateUser(req, res) {
-  const { name, email, password, role , phone} = req.valid.body;
-  res.json(await userService.updateUser(req.user, req.valid.params.id, { name, email, password, role , phone}));
+  res.json(await userService.updateUser(req.user, req.valid.params.id, req.valid.body));
 }
 
 async function deleteUser(req, res) {

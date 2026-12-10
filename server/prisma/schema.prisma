@@ -4,25 +4,20 @@ generator client {
   importFileExtension = "ts"
   moduleFormat = "cjs"
 }
-
 datasource db {
   provider = "postgresql"
 }
 
-
 // ───────────────────────────── Enums ─────────────────────────────
-
 enum UserRole {
   admin
   user
-
   @@map("user_role")
 }
 
 enum PermissionKind {
   page
   action
-
   @@map("permission_kind")
 }
 
@@ -30,7 +25,6 @@ enum CaSeverity {
   critical
   major
   minor
-
   @@map("ca_severity")
 }
 
@@ -38,17 +32,89 @@ enum CaStatus {
   opened
   in_progress
   closed
-
   @@map("ca_status")
 }
 
-// ──────────────────────── Users & access ────────────────────────
+enum GovernmentName {
+  Alexandria
+  Assiut
+  Aswan
+  Behera
+  BeniSuef
+  Cairo
+  Dakahlia
+  Damietta
+  Fayoum
+  Gharbia
+  Giza
+  Ismailia
+  KafrElShikh
+  Kalyoubia
+  Luxor
+  Matrouh
+  Menia
+  Menoufia
+  NewValley
+  NorthSinai
+  PortSaid
+  Qena
+  RedSea
+  Sharkia
+  SouthSinai
+  Suhag
+  Suez
+  @@map("government_name")
+}
 
+enum TypeName {
+  Agriculture
+  Automotive
+  Bank
+  BeautyAndWellness
+  Construction
+  Consulting
+  CorporateOffice
+  Education
+  Energy
+  Entertainment
+  FinancialServices
+  FoodAndBeverage
+  Government
+  Healthcare
+  Hospitality
+  Hotel
+  Industrial
+  InformationTechnology
+  Insurance
+  Logistics
+  Manufacturing
+  Mall
+  Media
+  MixedUse
+  NonProfit
+  OfficeBuilding
+  Residential
+  RealEstate
+  ReligiousInstitution
+  Retail
+  School
+  ShoppingCenter
+  SportsAndFitness
+  Telecommunications
+  Transportation
+  TravelAndTourism
+  University
+  Warehouse
+  Other
+  @@map("type_name")
+}
+
+// ──────────────────────── Users & access ────────────────────────
 model User {
   id             Int       @id @default(autoincrement())
   name           String
   email          String
-  phone          String?
+  phone          String
   passwordHash   String    @map("password_hash")
   role           UserRole  @default(user)
   isActive       Boolean   @default(true) @map("is_active")
@@ -56,7 +122,6 @@ model User {
   lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6)
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
   permissions   UserPermission[]
   projects      ProjectUser[]
   audits        Audit[]
@@ -65,9 +130,8 @@ model User {
   statusChanges CaStatusHistory[]
   logs          ActivityLog[]
   refreshTokens RefreshToken[]
-
-
   @@map("users")
+  @@index([name, email, phone])
 }
 
 // refresh token table 
@@ -79,68 +143,104 @@ model RefreshToken {
   revoked   Boolean  @default(false)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
 }
 
 // Codes are prefixed so a page and an action can't collide:
-// page.dashboard, page.history, page.cas, page.audit
-// action.submit_audit, action.submit_ca, action.edit_ca_status
 model Permission {
   code  String         @id
   kind  PermissionKind
   label String
-
   users UserPermission[]
-
   @@map("permissions")
 }
 
 model UserPermission {
   userId         Int    @map("user_id")
   permissionCode String @map("permission_code")
-
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
-
   @@id([userId, permissionCode])
   @@map("user_permissions")
 }
 
 // ───────────────────────── Projects & services ─────────────────────────
-
 model Project {
   id          Int      @id @default(autoincrement())
   name        String
-  type        String
-  location    String?
+  typeId      Int      @map("type_id")
+  type        Type     @relation(fields: [typeId], references: [id], onDelete: Restrict)
   targetScore Decimal  @map("target_score") @db.Decimal(5, 2)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  // Soft delete, same idea as users.deleted_at: the row and everything under it is kept,
-  // the project just disappears from every list and scope.
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
-
   users    ProjectUser[]
   services ProjectService[]
   audits   Audit[]
   cas      CorrectiveAction[]
-
+  projectLocations ProjectLocation[]
   @@map("projects")
+  @@index([name, typeId])
+}
+
+model Government {
+  id        Int      @id @default(autoincrement())
+  name      GovernmentName
+  districts District[]  
+  @@map("government")
+  @@index([name])
+}
+
+model District {
+  id        Int      @id @default(autoincrement())
+  name      String  
+  government_Id Int @map("government_Id")
+  government Government @relation(fields: [government_Id], references: [id], onDelete: Cascade)
+  locations location[]
+  @@map("district")
+  @@index([id,name])
+}
+
+model Type {
+  id        Int      @id @default(autoincrement())
+  name      TypeName
+  projects Project[]
+  locations location[]  
+  @@map("type")
+  @@index([name])
+}
+
+model location {
+  id        Int      @id @default(autoincrement())
+  name      String  
+  district_Id Int @map("district_Id")
+  typeId Int @map("typeId")
+  district District @relation(fields: [district_Id], references: [id], onDelete: Cascade)
+  Type Type @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  projectLocations ProjectLocation[]
+  @@map("location")
+  @@index([name])
+}
+
+model ProjectLocation {
+  projectId Int @map("project_id")
+  locationId Int @map("location_id")
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  location location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  @@id([projectId, locationId])
+  @@index([projectId,locationId])
+  @@map("project_location")
 }
 
 model ProjectUser {
   projectId Int @map("project_id")
   userId    Int @map("user_id")
-
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@id([projectId, userId])
-  @@index([userId])
+  @@index([projectId, userId])
   @@map("project_users")
 }
 
@@ -149,11 +249,10 @@ model Service {
   code   String @unique
   nameEn String @map("name_en")
   nameAr String @map("name_ar")
-
   projects   ProjectService[]
   components ServiceComponent[]
-
   @@map("services")
+  @@index([nameEn, nameAr])
 }
 
 model ProjectService {
@@ -162,29 +261,25 @@ model ProjectService {
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   audits  Audit[]
-
   @@id([projectId, serviceId])
   @@map("project_services")
 }
 
-// ───────────────── Service configuration (edited directly in the DB) ─────────────────
-
+// ───────────────── Service configuration ─────────────────
 model ServiceComponent {
   id        Int     @id @default(autoincrement())
   serviceId Int     @map("service_id") @db.SmallInt
   nameEn    String  @map("name_en")
   nameAr    String  @map("name_ar")
-  // Percent; the weights of one service must sum to 100 (deferred trigger in SQL).
   weight    Decimal @db.Decimal(5, 2)
   sortOrder Int     @map("sort_order") @db.SmallInt
-
   service   Service               @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   questions Question[]
   scores    AuditComponentScore[]
   answers   AuditAnswer[]
-
   @@unique([serviceId, sortOrder])
   @@map("service_components")
+  @@index([nameEn, nameAr])
 }
 
 model Question {
@@ -193,20 +288,16 @@ model Question {
   code        String  @unique
   textEn      String  @map("text_en")
   textAr      String  @map("text_ar")
-  weight      Int     @db.SmallInt // 1-5 (CHECK in SQL)
+  weight      Int     @db.SmallInt 
   sortOrder   Int     @map("sort_order") @db.SmallInt
-  // Retire a question instead of deleting it; history keeps its snapshot.
   isActive    Boolean @default(true) @map("is_active")
-
   component ServiceComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
   answers   AuditAnswer[]
-
   @@unique([componentId, sortOrder])
   @@map("questions")
 }
 
 // ───────────────────────── Audits (immutable once inserted) ─────────────────────────
-
 model Audit {
   id           Int      @id @default(autoincrement())
   // AUD-yymmdd-NNN, generated by the app from audit_no_seq
@@ -216,39 +307,31 @@ model Audit {
   auditorId    Int      @map("auditor_id")
   title        String
   observation  String?
-  // No drafts: the row only exists once submitted.
   submittedAt  DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
-  serviceScore Decimal  @map("service_score") @db.Decimal(5, 2) // 0-100, never null (all-N/A is rejected)
-
+  serviceScore Decimal  @map("service_score") @db.Decimal(5, 2) // 0-100
   project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  // Composite FK: an audit can only use a service that the project actually has.
   projectService ProjectService @relation(fields: [projectId, serviceId], references: [projectId, serviceId], onDelete: Cascade)
   auditor        User           @relation(fields: [auditorId], references: [id], onDelete: Restrict)
   componentScores AuditComponentScore[]
   answers         AuditAnswer[]
   cas             CorrectiveAction[]
-
   @@index([projectId, submittedAt(sort: Desc)])
+  @@index([auditNo])
   @@map("audits")
 }
 
 model AuditComponentScore {
   auditId         Int     @map("audit_id")
   componentId     Int     @map("component_id")
-  // Snapshots so renaming a component later never changes an old report.
   componentNameEn String  @map("component_name_en")
   componentNameAr String  @map("component_name_ar")
-  originalWeight  Decimal @map("original_weight") @db.Decimal(5, 2) // percent
-  // Percent after redistributing N/A components; 0 when the component is N/A.
+  originalWeight  Decimal @map("original_weight") @db.Decimal(5, 2)
   adjustedWeight  Decimal @map("adjusted_weight") @db.Decimal(5, 2)
   earnedPoints    Int     @map("earned_points") // Σ weight × rating
   maxPoints       Int     @map("max_points") // 3 × Σ weight of rated questions; 0 = whole component N/A
-  // NULL = N/A
   scorePercentage Decimal? @map("score_percentage") @db.Decimal(5, 2)
-
   audit     Audit            @relation(fields: [auditId], references: [id], onDelete: Cascade)
   component ServiceComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
-
   @@id([auditId, componentId])
   @@map("audit_component_scores")
 }
@@ -257,22 +340,18 @@ model AuditAnswer {
   id            Int     @id @default(autoincrement())
   auditId       Int     @map("audit_id")
   questionId    Int     @map("question_id")
-  // Snapshots of what the auditor actually saw and scored.
   componentId   Int     @map("component_id")
   questionCode  String  @map("question_code")
   questionTextEn String @map("question_text_en")
   questionTextAr String @map("question_text_ar")
   weight        Int     @db.SmallInt // 1-5
-  // NULL when is_na; otherwise 0-3 (CHECKs in SQL; comment required for 0-2).
   rating        Int?    @db.SmallInt
   isNa          Boolean @default(false) @map("is_na")
   comment       String?
-
   audit     Audit            @relation(fields: [auditId], references: [id], onDelete: Cascade)
   question  Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
   component ServiceComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
   images    AnswerImage[]
-
   @@unique([auditId, questionId])
   @@map("audit_answers")
 }
@@ -280,50 +359,39 @@ model AuditAnswer {
 model AnswerImage {
   id           Int    @id @default(autoincrement())
   answerId     Int    @map("answer_id")
-  // 1-3: with UNIQUE(answer_id, position) this enforces "max 3 images per question".
   position     Int    @db.SmallInt
   storageKey   String @unique @map("storage_key")
   originalName String @map("original_name")
   mimeType     String @map("mime_type")
   sizeBytes    Int    @map("size_bytes") // <= 10 MB (CHECK in SQL)
-
   answer AuditAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
-
   @@unique([answerId, position])
   @@map("answer_images")
 }
 
 // ───────────────────────── Corrective actions ─────────────────────────
-
 model CorrectiveAction {
   id         Int        @id @default(autoincrement())
   // CA-001, generated by the app from ca_no_seq.
   caNo       String     @unique @map("ca_no")
   projectId  Int        @map("project_id")
-  // DECISION: the prototype's CA form takes a free-text "Audit title". audit_id stays
-  // optional and the title is stored on the CA. If every CA must come from an audit,
-  // make auditId required and drop `title`.
-  auditId    Int?       @map("audit_id")
+  auditId    Int       @map("audit_id")
   title      String
   finding    String
   severity   CaSeverity
-  assignedTo String     @map("assigned_to") // free text by design
+  assignedTo String     @map("assigned_to") // free text
   status     CaStatus   @default(opened)
   createdById Int       @map("created_by")
   createdAt  DateTime   @default(dbgenerated("now()")) @map("created_at") @db.Timestamptz(6)
-  // created_at and due_at are both DB-generated in the same statement (Prisma's now() is
-  // client-side), so due_at = created_at + 7 days holds exactly. Overdue is derived (status <> closed AND now() > due_at), never stored.
   dueAt      DateTime   @default(dbgenerated("(now() + interval '7 days')")) @map("due_at") @db.Timestamptz(6)
   closedAt   DateTime?  @map("closed_at") @db.Timestamptz(6)
   closedById Int?       @map("closed_by")
-
   project  Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   audit    Audit?            @relation(fields: [auditId], references: [id], onDelete: Cascade)
   createdBy User             @relation("CaCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   closedBy  User?            @relation("CaClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
   history   CaStatusHistory[]
-
-  @@index([projectId, status])
+  @@index([projectId, status, severity,title,assignedTo,dueAt])
   @@index([auditId])
   @@map("corrective_actions")
 }
@@ -331,35 +399,27 @@ model CorrectiveAction {
 model CaStatusHistory {
   id          Int       @id @default(autoincrement())
   caId        Int       @map("ca_id")
-  // NULL on the creation row.
   fromStatus  CaStatus? @map("from_status")
   toStatus    CaStatus  @map("to_status")
   changedById Int       @map("changed_by")
   changedAt   DateTime  @default(now()) @map("changed_at") @db.Timestamptz(6)
-
   ca        CorrectiveAction @relation(fields: [caId], references: [id], onDelete: Cascade)
   changedBy User             @relation(fields: [changedById], references: [id], onDelete: Restrict)
-
   @@index([caId])
   @@map("ca_status_history")
 }
 
 // ───────────────────────── Activity log (1-month retention) ─────────────────────────
-
 model ActivityLog {
   id         Int      @id @default(autoincrement())
   userId     Int?     @map("user_id")
-  // Snapshot: the entry still reads correctly if the user is later deleted.
   userName   String   @map("user_name")
   action     String
   entityType String   @map("entity_type")
-  // Plain text, no FK: entries about a deleted project must survive it.
   entityRef  String?  @map("entity_ref")
   details    String?
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
   @@index([createdAt])
   @@map("activity_logs")
 }

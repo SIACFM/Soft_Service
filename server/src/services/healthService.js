@@ -28,7 +28,7 @@ async function getHealth() {
   return await {
     status: "Ok",
     database: "Connected",
-    housekeeping: service && summarizeService(service),
+    housekeepingService: await summarizeService(service),
   };
 }
 
