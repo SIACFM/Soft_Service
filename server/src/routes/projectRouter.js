@@ -1,6 +1,6 @@
 const { Router } = require("express");
-const { authenticate, requireAdmin } = require("../middleware/authentication mw");
-const { validate } = require("../middleware/validate mw");
+const { authenticate, requireAdmin } = require("../middleware/authenticationMiddleware");
+const { validate } = require("../middleware/validateMiddleware");
 const { idParams } = require("../validators/commonValidator");
 const { createProjectSchema, updateProjectSchema } = require("../validators/projectValidator");
 const {
@@ -12,9 +12,8 @@ const {
 } = require("../controllers/projectController");
 
 const router = Router();
-
 // Everyone signed in may READ projects (only those in their scope).
-// Only the Admin may create, edit or delete.
+// Only the Admin can create, edit or delete.
 router.use(authenticate);
 
 router.get("/", listProjects);

@@ -1,7 +1,7 @@
 const { port } = require("./config/config");
 const app = require("./app");
-const { prisma } = require("./config/db");
-const { cleanupExpiredRefreshTokens } = require("./utils/tokens");
+const { prisma } = require("./config/database");
+const { cleanupExpiredRefreshTokens } = require("./services/tokenService");
 
 const server = app.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);

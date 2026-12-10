@@ -15,7 +15,7 @@ const type = z
   .max(50);
 
 const location = z
-  .string()
+  .string({ error: "Project location is required" })
   .trim()
   .max(120)
   .transform((value) => value || null)

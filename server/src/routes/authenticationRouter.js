@@ -1,6 +1,6 @@
 const { Router } = require("express");
-const { validate } = require("../middleware/validate mw");
-const { authenticate } = require("../middleware/authentication mw");
+const { validate } = require("../middleware/validateMiddleware");
+const { authenticate } = require("../middleware/authenticationMiddleware");
 const { loginSchema } = require("../validators/authenticationValidator");
 const { login, refresh, logout, getCurrentUser } = require("../controllers/authenticationController");
 

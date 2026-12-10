@@ -4,7 +4,6 @@ function isUniqueViolation(err) {
   const pgCode = err?.cause?.originalCode || err?.cause?.code;
   return err?.code === "P2002" || err?.code === "23505" || pgCode === "23505";
 }
-
 // Runs `operation`; if the database rejects it because of a unique index,
 // throws the error built by `createError` instead. Any other error passes through.
 async function onUniqueViolation(createError, operation) {
@@ -15,5 +14,4 @@ async function onUniqueViolation(createError, operation) {
     throw err;
   }
 }
-
 module.exports = { isUniqueViolation, onUniqueViolation };

@@ -9,8 +9,6 @@ class HttpError extends Error {
     this.errorCode = errorCode;
   }
 }
-
 const httpError = (status, message, details, errorCode) =>
   new HttpError(status, message, details, errorCode);
-
 module.exports = { HttpError, httpError };

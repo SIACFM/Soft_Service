@@ -2,7 +2,7 @@
 // Run on the server:   npm run admin:unlock
 
 require("dotenv").config();
-const { prisma } = require("../src/config/db");
+const { prisma } = require("../src/config/database");
 
 async function main() {
   const result = await prisma.user.updateMany({

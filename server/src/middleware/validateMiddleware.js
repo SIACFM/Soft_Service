@@ -1,10 +1,7 @@
-const { httpError } = require("../utils/httpError");
-
+const { httpError } = require("../utils/httpErrorUtils");
 // validate(schema)            → checks req.body
 // validate(schema, "params")  → checks req.params   (also "query")
 // On success the cleaned data is in req.valid.<source>; use that, not req.body,
-// so a handler can never see a field the schema didn't allow.
-
 function validate(schema, source = "body") {
   return (req, res, next) => {
     const result = schema.safeParse(req[source]);
