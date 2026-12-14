@@ -27,21 +27,14 @@ function serializeUser(user) {
   };
 }
 
-const serializeService = ({ service }) => ({
-  code: service.code,
-  nameEn: service.nameEn,
-  nameAr: service.nameAr,
-});
-
 function serializeProject(project) {
   return {
     id: project.id,
     name: project.name,
     type: project.type,
-    location: project.location,
-    targetScore: Number(project.targetScore), // Prisma returns Decimal; the UI wants a number
+    targetScore: Number(project.targetScore),
     createdAt: project.createdAt,
-    services: (project.services || []).map(serializeService),
+   
     ...(project._count && { counts: { audits: project._count.audits, cas: project._count.cas } }),
   };
 }

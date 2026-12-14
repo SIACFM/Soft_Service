@@ -14,13 +14,6 @@ const type = z
   .min(1, "Project type is required")
   .max(50);
 
-const location = z
-  .string({ error: "Project location is required" })
-  .trim()
-  .max(120)
-  .transform((value) => value || null)
-  .nullable();
-
 // Set per project by the Admin. Stored as Numeric(5,2), so round to 2 decimals.
 const targetScore = z
   .number({ error: "Target must be a number between 0 and 100" })
@@ -32,7 +25,6 @@ const targetScore = z
 const createProjectSchema = z.object({
   name,
   type,
-  location: location.optional(),
   targetScore,
 });
 
@@ -40,7 +32,6 @@ const updateProjectSchema = z
   .object({
     name: name.optional(),
     type: type.optional(),
-    location: location.optional(),
     targetScore: targetScore.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, "Nothing to update");

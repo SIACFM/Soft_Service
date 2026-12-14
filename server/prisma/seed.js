@@ -6,6 +6,7 @@
  *   2. the Housekeeping service
  *   3. its 7 components (weights total 100%) and 76 questions
  *   4. the single Admin account
+ *   5. Districts and Governments
  *   Run with `node server/prisma/seed.js` (or `npm run seed`).
  */
 require("dotenv").config();
@@ -241,10 +242,104 @@ async function seedAdmin() {
   console.log(`✔ admin created (${email})`);
 }
 
+// seed of districts and governments
+
+const API_URL = 'https://api.openadmindata.org/api/v1/countries/eg.json';
+
+const NAME_FIELD = 'name_en';
+
+async function fetchCountryData() {
+  const response = await fetch(API_URL);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch ${API_URL} (status ${response.status})`);
+  }
+  const { data } = await response.json();
+  return data;
+}
+
+async function seedGovernments(apiGovernorates) {
+  const dbIdByApiId = new Map();
+  for (const apiGovernorate of apiGovernorates) {
+    const name = apiGovernorate[NAME_FIELD];
+    const existing = await prisma.government.findFirst({ where: { name } });
+    const government = existing ?? (await prisma.government.create({ data: { name } }));
+    dbIdByApiId.set(apiGovernorate.id, government.id);
+  }
+  return dbIdByApiId;
+}
+
+function buildDistrictKey(governmentId, name) {
+  return `${governmentId}:${name}`;
+}
+
+async function loadExistingDistrictKeys() {
+  const districts = await prisma.district.findMany({
+    select: { name: true, government_Id: true },
+  });
+
+  return new Set(districts.map((d) => buildDistrictKey(d.government_Id, d.name)));
+}
+
+function buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys) {
+  const rows = [];
+  const seenKeys = new Set(existingKeys);
+
+  for (const apiDistrict of apiDistricts) {
+    const governmentId = governmentIdByApiId.get(apiDistrict.parent_id);
+
+    if (!governmentId) {
+      console.warn(`Skipped "${apiDistrict.name_en}": unknown governorate "${apiDistrict.parent_id}"`);
+      continue;
+    }
+
+    const name = apiDistrict[NAME_FIELD];
+    const key = buildDistrictKey(governmentId, name);
+
+    if (seenKeys.has(key)) continue;
+
+    seenKeys.add(key);
+    rows.push({ name, government_Id: governmentId });
+  }
+
+  return rows;
+}
+
+async function seedDistricts(apiDistricts, governmentIdByApiId) {
+  const existingKeys = await loadExistingDistrictKeys();
+  const rows = buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys);
+
+  if (rows.length === 0) {
+    console.log('No new districts to seed.');
+    return;
+  }
+
+  const { count } = await prisma.district.createMany({ data: rows });
+  console.log(`Seeded ${count} districts (${apiDistricts.length} received from the API).`);
+}
+
+async function gov_dist_seed() {
+  const { governorate, district } = await fetchCountryData();
+
+  const governmentIdByApiId = await seedGovernments(governorate);
+  console.log(`Governments ready: ${governmentIdByApiId.size}`);
+
+  await seedDistricts(district, governmentIdByApiId);
+}
+
+gov_dist_seed()
+  .catch((error) => {
+    console.error('Seeding failed:', error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
+
+// end of seed of districts and governments
+
 async function main() {
   await seedPermissions();
   await seedHousekeeping();
   await seedAdmin();
+  await gov_dist_seed();
 }
 
 main()
