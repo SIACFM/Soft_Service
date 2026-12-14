@@ -263,10 +263,9 @@ model Audit {
   auditNo      String   @unique @map("audit_no")
   serviceId    Int      @map("service_id") @db.SmallInt
   auditorId    Int      @map("auditor_id")
-  title        String
-  observation  String?
+  branchId     Int      @map("branch_id")
   submittedAt  DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
-  serviceScore Decimal  @map("service_score") @db.Decimal(5, 2) // 0-100
+  auditScore Decimal  @map("audit_score") @db.Decimal(5, 2) // 0-100
   auditor        User           @relation(fields: [auditorId], references: [id], onDelete: Restrict)
   componentScores AuditComponentScore[]
   answers         AuditAnswer[]

@@ -57,7 +57,7 @@ async function listProjects(actor) {
 async function getProject(actor, projectId) {
   return serializeProject(await findVisibleProject(actor, projectId));
 }
-async function createProject(actor, { name, type, location, targetScore }) {
+async function createProject(actor, { name, type, targetScore }) {
   await assertNameIsFree(name);
   const service = await findHousekeepingService();
   // One transaction: project + its service link + the log line, all or nothing.
@@ -67,7 +67,6 @@ async function createProject(actor, { name, type, location, targetScore }) {
         data: {
           name,
           type,
-          location: location ?? null,
           targetScore,
           services: { create: [{ serviceId: service.id }] },
         },
