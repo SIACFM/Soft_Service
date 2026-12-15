@@ -244,7 +244,7 @@ async function seedAdmin() {
 
 // seed of districts and governments
 
-const API_URL = 'https://api.openadmindata.org/api/v1/countries/eg.json';
+const API_URL = process.env.API_URL;
 
 const NAME_FIELD = 'name_en';
 
@@ -261,7 +261,7 @@ async function seedGovernments(apiGovernorates) {
   const dbIdByApiId = new Map();
   for (const apiGovernorate of apiGovernorates) {
     const name = apiGovernorate[NAME_FIELD];
-    const existing = await prisma.government.findFirst({ where: { name } });
+    const existing = await prisma.government.findUnique({ where: { name } });
     const government = existing ?? (await prisma.government.create({ data: { name } }));
     dbIdByApiId.set(apiGovernorate.id, government.id);
   }
@@ -325,13 +325,6 @@ async function gov_dist_seed() {
 
   await seedDistricts(district, governmentIdByApiId);
 }
-
-gov_dist_seed()
-  .catch((error) => {
-    console.error('Seeding failed:', error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
 
 // end of seed of districts and governments
 

@@ -24,7 +24,7 @@ app.use(express.json({ limit: "100kb" }));
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 app.get('/', (req, res) => {
-  const imagePath = path.join(__dirname, '../assets', 'siac temp.png');
+  const imagePath = path.join(__dirname, '../assets', 'siactemp.png');
   res.sendFile(imagePath, (err) => {
     if (err) {
       res.status(404).send('Image not found');
