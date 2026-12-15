@@ -60,7 +60,7 @@ async function getProject(actor, projectId) {
   return serializeProject(await findVisibleProject(actor, projectId));
 }
 
-async function createProject(actor, { name, type, location, targetScore }) {
+async function createProject(actor, { name, type, targetScore }) {
   await assertNameIsFree(name);
   const service = await findHousekeepingService();
   const project = await onUniqueViolation(projectNameTakenError, () =>

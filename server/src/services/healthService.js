@@ -6,7 +6,7 @@ const sum = (items, getValue) => items.reduce((total, item) => total + getValue(
 async function summarizeService(service) {
   if (!service) return null;
   const components = service.components ?? [];
-  return {
+  return await {
     components: components.length,
     questions: sum(components, (component) => component._count.questions),
     totalWeight: sum(components, (component) => Number(component.weight)),
