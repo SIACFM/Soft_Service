@@ -61,7 +61,7 @@ async function consumeRefreshToken(rawToken) {
     await revokeFamily(record.familyId);
     throw refreshTokenInvalidError();
   }
-  if (record.expiresAt <= new Date()) throw refreshTokenInvalidError();
+  if (record.expires_at <= new Date()) throw refreshTokenInvalidError();
 
   const claimed = await claimRefreshToken(record.id);
   if (claimed.count !== 1) {
@@ -72,7 +72,7 @@ async function consumeRefreshToken(rawToken) {
 }
 
 const cleanupExpiredRefreshTokens = () =>
-  prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  prisma.refreshToken.deleteMany({ where: { expires_at: { lt: new Date() } } });
 
 module.exports = {
   generateAccessToken,
