@@ -14,7 +14,9 @@ const { prisma } = require("../../config/database");
 const cfg = require("../../config/config");
 const tokenService = require("../../services/tokenService");
 
-const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const sha256 = (value) =>
+  crypto.createHash("sha256").update(value).digest("hex");
+
 const MINUTE_MS = 60 * 1000;
 
 describe("tokenService", () => {
@@ -23,39 +25,54 @@ describe("tokenService", () => {
   });
 
   describe("access token", () => {
-    it("is a JWT whose subject is the user id as a string", () => {
+    it("creates a JWT with the user ID as a string subject", () => {
       const token = tokenService.generateAccessToken(42);
 
       expect(tokenService.verifyAccessToken(token).sub).toBe("42");
     });
 
-    it("expires after the configured lifetime (30 minutes)", () => {
+    it("uses the configured access-token lifetime", () => {
       const payload = jwt.decode(tokenService.generateAccessToken(1));
 
       expect(payload.exp - payload.iat).toBe(cfg.accessTokenTtlSeconds);
       expect(cfg.accessTokenTtlSeconds).toBe(30 * 60);
     });
 
-    it("is rejected when signed with another secret", () => {
-      const forged = jwt.sign({ sub: "1" }, "another-secret-another-secret-another-secret");
+    it("rejects a token signed with another secret", () => {
+      const forged = jwt.sign(
+        { sub: "1" },
+        "another-secret-another-secret-another-secret"
+      );
 
-      expect(() => tokenService.verifyAccessToken(forged)).toThrow(/invalid signature/);
+      expect(() => tokenService.verifyAccessToken(forged)).toThrow(
+        /invalid signature/i
+      );
     });
 
-    it("is rejected when it has expired", () => {
-      const expired = jwt.sign({ sub: "1" }, cfg.accessTokenSecret, { expiresIn: -10 });
+    it("rejects an expired token", () => {
+      const expired = jwt.sign({ sub: "1" }, cfg.accessTokenSecret, {
+        expiresIn: -10,
+      });
 
-      expect(() => tokenService.verifyAccessToken(expired)).toThrow(expect.objectContaining({ name: "TokenExpiredError" }));
+      expect(() => tokenService.verifyAccessToken(expired)).toThrow(
+        expect.objectContaining({ name: "TokenExpiredError" })
+      );
     });
 
-    it("is rejected when it uses an algorithm other than HS256", () => {
-      const wrongAlgorithm = jwt.sign({ sub: "1" }, cfg.accessTokenSecret, { algorithm: "HS512" });
+    it("rejects a token signed with an algorithm other than HS256", () => {
+      const wrongAlgorithm = jwt.sign({ sub: "1" }, cfg.accessTokenSecret, {
+        algorithm: "HS512",
+      });
 
-      expect(() => tokenService.verifyAccessToken(wrongAlgorithm)).toThrow(/invalid algorithm/);
+      expect(() => tokenService.verifyAccessToken(wrongAlgorithm)).toThrow(
+        /invalid algorithm/i
+      );
     });
 
-    it("is rejected when it is not a JWT at all", () => {
-      expect(() => tokenService.verifyAccessToken("garbage")).toThrow(expect.objectContaining({ name: "JsonWebTokenError" }));
+    it("rejects a value that is not a JWT", () => {
+      expect(() => tokenService.verifyAccessToken("garbage")).toThrow(
+        expect.objectContaining({ name: "JsonWebTokenError" })
+      );
     });
   });
 
@@ -63,12 +80,16 @@ describe("tokenService", () => {
     let db;
 
     beforeEach(() => {
-      db = { refreshToken: { create: jest.fn().mockResolvedValue(undefined) } };
+      db = {
+        refreshToken: {
+          create: jest.fn().mockResolvedValue(undefined),
+        },
+      };
     });
 
     const storedRecord = () => db.refreshToken.create.mock.calls[0][0].data;
 
-    it("returns the raw token but stores only its SHA-256 hash", async () => {
+    it("returns the raw token and stores only its SHA-256 hash", async () => {
       const { token } = await tokenService.issueRefreshToken(db, 7);
 
       expect(storedRecord().tokenHash).toBe(sha256(token));
@@ -80,36 +101,53 @@ describe("tokenService", () => {
       const second = await tokenService.issueRefreshToken(db, 7);
 
       expect(first.token).not.toBe(second.token);
-      expect(first.token).toHaveLength(80); // 40 random bytes in hex
+      expect(first.token).toHaveLength(80);
     });
 
-    it("starts a new refresh-token family when none is given", async () => {
+    it("starts a new token family when none is supplied", async () => {
       const { familyId } = await tokenService.issueRefreshToken(db, 7);
 
       expect(familyId).toMatch(/^[0-9a-f-]{36}$/);
-      expect(storedRecord().familyId).toBe(familyId);
+      expect(storedRecord().family_id).toBe(familyId);
     });
 
-    it("continues the given refresh-token family", async () => {
-      const { familyId } = await tokenService.issueRefreshToken(db, 7, "existing-family");
+    it("continues the supplied token family", async () => {
+      const { familyId } = await tokenService.issueRefreshToken(
+        db,
+        7,
+        "existing-family"
+      );
 
       expect(familyId).toBe("existing-family");
-      expect(storedRecord()).toMatchObject({ familyId: "existing-family", userId: 7 });
+      expect(storedRecord()).toMatchObject({
+        family_id: "existing-family",
+        user_id: 7,
+      });
     });
 
-    it("expires one refresh-token lifetime from now (1 week)", async () => {
+    it("sets expiry one configured lifetime from now", async () => {
       const before = Date.now();
-      await tokenService.issueRefreshToken(db, 7);
-      const after = Date.now();
 
-      const expiresAt = storedRecord().expiresAt.getTime();
-      expect(expiresAt).toBeGreaterThanOrEqual(before + cfg.refreshTokenTtlMs);
-      expect(expiresAt).toBeLessThanOrEqual(after + cfg.refreshTokenTtlMs);
+      await tokenService.issueRefreshToken(db, 7);
+
+      const after = Date.now();
+      const expiresAt = storedRecord().expires_at.getTime();
+
+      expect(expiresAt).toBeGreaterThanOrEqual(
+        before + cfg.refreshTokenTtlMs
+      );
+      expect(expiresAt).toBeLessThanOrEqual(
+        after + cfg.refreshTokenTtlMs
+      );
       expect(cfg.refreshTokenTtlMs).toBe(7 * 24 * 60 * MINUTE_MS);
     });
 
-    it("works with a transaction client as well as with prisma", async () => {
-      const tx = { refreshToken: { create: jest.fn().mockResolvedValue(undefined) } };
+    it("works with a transaction client", async () => {
+      const tx = {
+        refreshToken: {
+          create: jest.fn().mockResolvedValue(undefined),
+        },
+      };
 
       await tokenService.issueRefreshToken(tx, 7);
 
@@ -119,132 +157,170 @@ describe("tokenService", () => {
 
   describe("consumeRefreshToken", () => {
     const rawToken = "raw-refresh-token";
+
     const validRecord = () => ({
       id: 5,
-      userId: 7,
-      familyId: "family-1",
+      user_id: 7,
+      family_id: "family-1",
       revoked: false,
-      expiresAt: new Date(Date.now() + MINUTE_MS),
+      expires_at: new Date(Date.now() + MINUTE_MS),
     });
 
-    it("looks the token up by its hash, never by the raw value", async () => {
+    it("looks up the token by hash, not by the raw value", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
       await tokenService.consumeRefreshToken(rawToken).catch(() => {});
 
-      expect(prisma.refreshToken.findUnique).toHaveBeenCalledWith({ where: { tokenHash: sha256(rawToken) } });
+      expect(prisma.refreshToken.findUnique).toHaveBeenCalledWith({
+        where: { tokenHash: sha256(rawToken) },
+      });
     });
 
-    it("rejects an unknown token with REFRESH_TOKEN_INVALID", async () => {
+    it("rejects an unknown token", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({
+      await expect(
+        tokenService.consumeRefreshToken(rawToken)
+      ).rejects.toMatchObject({
         status: 401,
         errorCode: "REFRESH_TOKEN_INVALID",
       });
+
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
-    it("revokes the whole refresh-token family when a used token is presented again (token theft)", async () => {
-      prisma.refreshToken.findUnique.mockResolvedValue({ ...validRecord(), revoked: true });
+    it("revokes the token family if a used token is presented again", async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        ...validRecord(),
+        revoked: true,
+      });
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
+      await expect(
+        tokenService.consumeRefreshToken(rawToken)
+      ).rejects.toMatchObject({
+        errorCode: "REFRESH_TOKEN_INVALID",
+      });
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { familyId: "family-1" },
+        where: { family_id: "family-1" },
         data: { revoked: true },
       });
     });
 
     it("rejects an expired token without revoking the family", async () => {
-      prisma.refreshToken.findUnique.mockResolvedValue({ ...validRecord(), expiresAt: new Date(Date.now() - 1) });
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        ...validRecord(),
+        expires_at: new Date(Date.now() - 1),
+      });
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
+      await expect(
+        tokenService.consumeRefreshToken(rawToken)
+      ).rejects.toMatchObject({
+        errorCode: "REFRESH_TOKEN_INVALID",
+      });
 
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
-    it("marks a valid token as used and returns its owner and family", async () => {
+    it("claims a valid token and returns its user and family", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(validRecord());
       prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
 
-      const result = await tokenService.consumeRefreshToken(rawToken);
+      await expect(
+        tokenService.consumeRefreshToken(rawToken)
+      ).resolves.toEqual({
+        userId: 7,
+        familyId: "family-1",
+      });
 
-      expect(result).toEqual({ userId: 7, familyId: "family-1" });
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
         where: { id: 5, revoked: false },
         data: { revoked: true },
       });
     });
 
-    it("revokes the family when a parallel request already claimed the token", async () => {
+    it("revokes the family if another request already claimed the token", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(validRecord());
       prisma.refreshToken.updateMany
-        .mockResolvedValueOnce({ count: 0 }) // the claim lost the race
-        .mockResolvedValueOnce({ count: 3 }); // revokeFamily
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 3 });
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
+      await expect(
+        tokenService.consumeRefreshToken(rawToken)
+      ).rejects.toMatchObject({
+        errorCode: "REFRESH_TOKEN_INVALID",
+      });
 
       expect(prisma.refreshToken.updateMany).toHaveBeenLastCalledWith({
-        where: { familyId: "family-1" },
+        where: { family_id: "family-1" },
         data: { revoked: true },
       });
     });
   });
 
   describe("revokeFamily", () => {
-    it("revokes every token in the refresh-token family", async () => {
+    it("revokes every token in the family", async () => {
       await tokenService.revokeFamily("family-1");
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { familyId: "family-1" },
+        where: { family_id: "family-1" },
         data: { revoked: true },
       });
     });
   });
 
   describe("revokeAllForUser", () => {
-    it("revokes the still-active tokens of the user through the given client (so it can join a transaction)", async () => {
-      const tx = { refreshToken: { updateMany: jest.fn() } };
+    it("revokes active tokens for a user through the supplied client", async () => {
+      const tx = {
+        refreshToken: {
+          updateMany: jest.fn(),
+        },
+      };
 
       await tokenService.revokeAllForUser(tx, 7);
 
       expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { userId: 7, revoked: false },
+        where: { user_id: 7, revoked: false },
         data: { revoked: true },
       });
+
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
   });
 
   describe("revokeFamilyByRefreshToken", () => {
-    it("revokes the family the token belongs to", async () => {
-      prisma.refreshToken.findUnique.mockResolvedValue({ familyId: "family-1" });
+    it("revokes the family belonging to the supplied token", async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        family_id: "family-1",
+      });
 
       await tokenService.revokeFamilyByRefreshToken("raw");
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { familyId: "family-1" },
+        where: { family_id: "family-1" },
         data: { revoked: true },
       });
     });
 
-    it("ignores an unknown token", async () => {
+    it("does nothing when the token is unknown", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
-      await expect(tokenService.revokeFamilyByRefreshToken("raw")).resolves.toBeUndefined();
+      await expect(
+        tokenService.revokeFamilyByRefreshToken("raw")
+      ).resolves.toBeUndefined();
 
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
   });
 
   describe("cleanupExpiredRefreshTokens", () => {
-    it("deletes only the tokens whose expiry is in the past", async () => {
+    it("deletes tokens whose expiry is in the past", async () => {
       await tokenService.cleanupExpiredRefreshTokens();
 
       const { where } = prisma.refreshToken.deleteMany.mock.calls[0][0];
-      expect(where.expiresAt.lt).toBeInstanceOf(Date);
-      expect(where.expiresAt.lt.getTime()).toBeLessThanOrEqual(Date.now());
+
+      expect(where.expires_at.lt).toBeInstanceOf(Date);
+      expect(where.expires_at.lt.getTime()).toBeLessThanOrEqual(Date.now());
     });
   });
 });
