@@ -1,0 +1,32 @@
+const authenticationService = require("../services/authenticationService");
+
+async function login(req, res) {
+  const { email, password } = req.valid.body;
+  const { authResponse, refreshToken } = await authenticationService.login(email, password);
+  setRefreshCookie(res, refreshToken);
+  res.json(authResponse);
+}
+
+async function refresh(req, res) {
+  try {
+    const { authResponse, refreshToken } = await authenticationService.refresh(readRefreshCookie(req));
+    setRefreshCookie(res, refreshToken);
+    res.json(authResponse);
+  } catch (err) {
+    if (err.status === 401) clearRefreshCookie(res); 
+    throw err;
+  }
+}
+
+async function logout(req, res) {
+  await authenticationService.logout(readRefreshCookie(req));
+  clearRefreshCookie(res);
+  res.status(204).end();
+}
+
+async function getCurrentUser(req, res) {
+  const user = await authenticationService.getCurrentUser(req.user.id);
+  res.json(user);
+}
+
+module.exports = { login, refresh, logout, getCurrentUser };
