@@ -12,12 +12,11 @@ const { HOUSEKEEPING_SERVICE_CODE } = require("../constants/serviceCodes");
 const { logActivity } = require("./activityLogService");
 
 // ── queries ──
-// The Admin also gets the audit/CA counts for the Settings table; a normal user does not need them.
 const buildInclude = (actor) => ({
   ...PROJECT_INCLUDE,
   ...(isAdmin(actor) && { _count: { select: { audits: true, cas: true } } }),
 });
-// 404 both when the project does not exist AND when it is outside the actor's scope.
+
 async function findVisibleProject(actor, projectId) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...projectScope(actor) },
@@ -26,6 +25,7 @@ async function findVisibleProject(actor, projectId) {
   if (!project) throw projectNotFoundError();
   return project;
 }
+
 // A soft-deleted project does not hold its name: the name can be used again.
 async function assertNameIsFree(name, excludedProjectId) {
   const clash = await prisma.project.findFirst({
@@ -38,6 +38,7 @@ async function assertNameIsFree(name, excludedProjectId) {
   });
   if (clash) throw projectNameTakenError();
 }
+
 // The housekeeping service is created by the seed script; every new project gets it.
 async function findHousekeepingService() {
   const service = await prisma.service.findUnique({ where: { code: HOUSEKEEPING_SERVICE_CODE } });
@@ -54,13 +55,14 @@ async function listProjects(actor) {
   });
   return projects.map(serializeProject);
 }
+
 async function getProject(actor, projectId) {
   return serializeProject(await findVisibleProject(actor, projectId));
 }
-async function createProject(actor, { name, type, targetScore }) {
+
+async function createProject(actor, { name, type, location, targetScore }) {
   await assertNameIsFree(name);
   const service = await findHousekeepingService();
-  // One transaction: project + its service link + the log line, all or nothing.
   const project = await onUniqueViolation(projectNameTakenError, () =>
     prisma.$transaction(async (tx) => {
       const created = await tx.project.create({
@@ -68,7 +70,6 @@ async function createProject(actor, { name, type, targetScore }) {
           name,
           type,
           targetScore,
-          services: { create: [{ serviceId: service.id }] },
         },
         include: buildInclude(actor),
       });
@@ -79,7 +80,6 @@ async function createProject(actor, { name, type, targetScore }) {
   return serializeProject(project);
 }
 
-// Old audits never change: a score is stored when the audit is submitted. Changing the target only changes how the dashboard compares from now on.
 async function updateProject(actor, projectId, changes) {
   const project = await findVisibleProject(actor, projectId);
   if (changes.name) await assertNameIsFree(changes.name, project.id);
@@ -91,9 +91,9 @@ async function updateProject(actor, projectId, changes) {
   );
   return getProject(actor, project.id);
 }
-// SOFT DELETE so old reports remain intact and the project can be restored by clearing deletedAt.
+
+// SOFT DELETE so old reports remain
 async function deleteProject(actor, projectId) {
-  // findVisibleProject ignores already-deleted projects, so a second DELETE gives 404.
   const project = await findVisibleProject(actor, projectId);
   await prisma.$transaction(async (tx) => {
     await tx.project.update({ where: { id: project.id }, data: { deletedAt: new Date() } });

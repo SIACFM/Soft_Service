@@ -7,7 +7,7 @@ jest.mock("../../services/tokenService", () => ({
   issueRefreshToken: jest.fn(),
   consumeRefreshToken: jest.fn(),
   revokeFamily: jest.fn(),
-  revokeSessionOfToken: jest.fn(),
+  revokeFamilyByRefreshToken: jest.fn(),
 }));
 jest.mock("../../utils/passwordUtils", () => ({ verifyPassword: jest.fn() }));
 
@@ -33,7 +33,7 @@ describe("authenticationService", () => {
     const password = "Gerges@123";
 
     describe("with correct credentials", () => {
-      it("returns a session body and the refresh token separately", async () => {
+      it("returns the access-token response and refresh token separately", async () => {
         const user = buildUser();
         prisma.user.findFirst.mockResolvedValue(user);
         verifyPassword.mockResolvedValue(true);
@@ -41,25 +41,25 @@ describe("authenticationService", () => {
         const result = await authenticationService.login(email, password);
 
         expect(result.refreshToken).toBe("raw-refresh");
-        expect(result.session).toMatchObject({
+        expect(result.authResponse).toMatchObject({
           accessToken: "access.jwt",
           tokenType: "Bearer",
           expiresIn: accessTokenTtlSeconds,
           user: { id: user.id, email: user.email },
         });
-        expect(result.session).not.toHaveProperty("refreshToken");
+        expect(result.authResponse).not.toHaveProperty("refreshToken");
       });
 
-      it("never puts the password hash in the session", async () => {
+      it("never puts the password hash in the access-token response", async () => {
         prisma.user.findFirst.mockResolvedValue(buildUser());
         verifyPassword.mockResolvedValue(true);
 
-        const { session } = await authenticationService.login(email, password);
+        const { authResponse } = await authenticationService.login(email, password);
 
-        expect(JSON.stringify(session)).not.toContain("stored-hash");
+        expect(JSON.stringify(authResponse)).not.toContain("stored-hash");
       });
 
-      it("starts a new session family", async () => {
+      it("starts a new refresh-token family", async () => {
         prisma.user.findFirst.mockResolvedValue(buildUser({ id: 5 }));
         verifyPassword.mockResolvedValue(true);
 
@@ -175,7 +175,7 @@ describe("authenticationService", () => {
         await expectRejection(authenticationService.login(email, password), 403, "ACCOUNT_LOCKED");
       });
 
-      it("does not start a session", async () => {
+      it("does not issue tokens", async () => {
         prisma.user.update.mockResolvedValue({ failedAttempts: 1 });
 
         await authenticationService.login(email, password).catch(() => {});
@@ -206,20 +206,20 @@ describe("authenticationService", () => {
   });
 
   describe("refresh", () => {
-    it.each([undefined, null, ""])("rejects a missing refresh token (%p) with SESSION_EXPIRED", async (missing) => {
-      await expectRejection(authenticationService.refresh(missing), 401, "SESSION_EXPIRED");
+    it.each([undefined, null, ""])("rejects a missing refresh token (%p) with REFRESH_TOKEN_INVALID", async (missing) => {
+      await expectRejection(authenticationService.refresh(missing), 401, "REFRESH_TOKEN_INVALID");
 
       expect(tokenService.consumeRefreshToken).not.toHaveBeenCalled();
     });
 
     it("lets the token service errors through", async () => {
-      const failure = Object.assign(new Error("expired"), { status: 401, errorCode: "SESSION_EXPIRED" });
+      const failure = Object.assign(new Error("expired"), { status: 401, errorCode: "REFRESH_TOKEN_INVALID" });
       tokenService.consumeRefreshToken.mockRejectedValue(failure);
 
       await expect(authenticationService.refresh("raw")).rejects.toBe(failure);
     });
 
-    it("continues the same session family with a new refresh token", async () => {
+    it("continues the same refresh-token family with a new refresh token", async () => {
       const user = buildUser({ id: 5 });
       tokenService.consumeRefreshToken.mockResolvedValue({ userId: 5, familyId: "family-1" });
       prisma.user.findFirst.mockResolvedValue(user);
@@ -227,18 +227,18 @@ describe("authenticationService", () => {
       const result = await authenticationService.refresh("raw");
 
       expect(tokenService.issueRefreshToken).toHaveBeenCalledWith(prisma, 5, "family-1");
-      expect(result).toMatchObject({ refreshToken: "raw-refresh", session: { accessToken: "access.jwt" } });
+      expect(result).toMatchObject({ refreshToken: "raw-refresh", authResponse: { accessToken: "access.jwt" } });
     });
 
     it.each([
       ["no longer exists", null],
       ["was deactivated", buildUser({ isActive: false })],
       ["is locked", buildUser({ lockedAt: new Date() })],
-    ])("revokes the session and answers SESSION_EXPIRED when the user %s", async (_label, user) => {
+    ])("revokes the refresh-token family and answers REFRESH_TOKEN_INVALID when the user %s", async (_label, user) => {
       tokenService.consumeRefreshToken.mockResolvedValue({ userId: 5, familyId: "family-1" });
       prisma.user.findFirst.mockResolvedValue(user);
 
-      await expectRejection(authenticationService.refresh("raw"), 401, "SESSION_EXPIRED");
+      await expectRejection(authenticationService.refresh("raw"), 401, "REFRESH_TOKEN_INVALID");
 
       expect(tokenService.revokeFamily).toHaveBeenCalledWith("family-1");
       expect(tokenService.issueRefreshToken).not.toHaveBeenCalled();
@@ -246,16 +246,16 @@ describe("authenticationService", () => {
   });
 
   describe("logout", () => {
-    it("ends the session of the given refresh token", async () => {
+    it("revokes the refresh-token family for the supplied token", async () => {
       await authenticationService.logout("raw");
 
-      expect(tokenService.revokeSessionOfToken).toHaveBeenCalledWith("raw");
+      expect(tokenService.revokeFamilyByRefreshToken).toHaveBeenCalledWith("raw");
     });
 
     it.each([undefined, null, ""])("does nothing when there is no token (%p)", async (missing) => {
       await authenticationService.logout(missing);
 
-      expect(tokenService.revokeSessionOfToken).not.toHaveBeenCalled();
+      expect(tokenService.revokeFamilyByRefreshToken).not.toHaveBeenCalled();
     });
   });
 
@@ -300,11 +300,11 @@ describe("authenticationService", () => {
       ["no longer exists or was deleted", null],
       ["was deactivated", buildUser({ isActive: false, permissions: [] })],
       ["is locked", buildUser({ lockedAt: new Date(), permissions: [] })],
-    ])("answers SESSION_EXPIRED when the user %s", async (_label, user) => {
+    ])("answers REFRESH_TOKEN_INVALID when the user %s", async (_label, user) => {
       verifiedAs("5");
       prisma.user.findFirst.mockResolvedValue(user);
 
-      await expectRejection(authenticationService.authenticateAccessToken("t"), 401, "SESSION_EXPIRED");
+      await expectRejection(authenticationService.authenticateAccessToken("t"), 401, "REFRESH_TOKEN_INVALID");
     });
 
     it("returns the request user with permissions as a Set and without any secret", async () => {

@@ -83,14 +83,14 @@ describe("tokenService", () => {
       expect(first.token).toHaveLength(80); // 40 random bytes in hex
     });
 
-    it("starts a new session family when none is given", async () => {
+    it("starts a new refresh-token family when none is given", async () => {
       const { familyId } = await tokenService.issueRefreshToken(db, 7);
 
       expect(familyId).toMatch(/^[0-9a-f-]{36}$/);
       expect(storedRecord().familyId).toBe(familyId);
     });
 
-    it("continues the given session family", async () => {
+    it("continues the given refresh-token family", async () => {
       const { familyId } = await tokenService.issueRefreshToken(db, 7, "existing-family");
 
       expect(familyId).toBe("existing-family");
@@ -135,20 +135,20 @@ describe("tokenService", () => {
       expect(prisma.refreshToken.findUnique).toHaveBeenCalledWith({ where: { tokenHash: sha256(rawToken) } });
     });
 
-    it("rejects an unknown token with SESSION_EXPIRED", async () => {
+    it("rejects an unknown token with REFRESH_TOKEN_INVALID", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
       await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({
         status: 401,
-        errorCode: "SESSION_EXPIRED",
+        errorCode: "REFRESH_TOKEN_INVALID",
       });
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
-    it("revokes the whole session family when an already-used token is presented again (token theft)", async () => {
+    it("revokes the whole refresh-token family when a used token is presented again (token theft)", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue({ ...validRecord(), revoked: true });
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "SESSION_EXPIRED" });
+      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
         where: { familyId: "family-1" },
@@ -159,7 +159,7 @@ describe("tokenService", () => {
     it("rejects an expired token without revoking the family", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue({ ...validRecord(), expiresAt: new Date(Date.now() - 1) });
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "SESSION_EXPIRED" });
+      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
 
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
@@ -183,7 +183,7 @@ describe("tokenService", () => {
         .mockResolvedValueOnce({ count: 0 }) // the claim lost the race
         .mockResolvedValueOnce({ count: 3 }); // revokeFamily
 
-      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "SESSION_EXPIRED" });
+      await expect(tokenService.consumeRefreshToken(rawToken)).rejects.toMatchObject({ errorCode: "REFRESH_TOKEN_INVALID" });
 
       expect(prisma.refreshToken.updateMany).toHaveBeenLastCalledWith({
         where: { familyId: "family-1" },
@@ -193,7 +193,7 @@ describe("tokenService", () => {
   });
 
   describe("revokeFamily", () => {
-    it("revokes every token of the session", async () => {
+    it("revokes every token in the refresh-token family", async () => {
       await tokenService.revokeFamily("family-1");
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
@@ -217,11 +217,11 @@ describe("tokenService", () => {
     });
   });
 
-  describe("revokeSessionOfToken", () => {
+  describe("revokeFamilyByRefreshToken", () => {
     it("revokes the family the token belongs to", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue({ familyId: "family-1" });
 
-      await tokenService.revokeSessionOfToken("raw");
+      await tokenService.revokeFamilyByRefreshToken("raw");
 
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
         where: { familyId: "family-1" },
@@ -232,7 +232,7 @@ describe("tokenService", () => {
     it("ignores an unknown token", async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
-      await expect(tokenService.revokeSessionOfToken("raw")).resolves.toBeUndefined();
+      await expect(tokenService.revokeFamilyByRefreshToken("raw")).resolves.toBeUndefined();
 
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });

@@ -86,7 +86,6 @@ const buildAuthResponse = (user) => ({
   user: serializeUser(user),
 });
 
-// Starts a new token family, or continues an existing one when a familyId is given.
 async function issueTokenPair(user, familyId) {
   const { token } = await tokenService.issueRefreshToken(prisma, user.id, familyId);
   return { authResponse: buildAuthResponse(user), refreshToken: token };

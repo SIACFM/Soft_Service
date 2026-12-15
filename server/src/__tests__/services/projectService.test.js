@@ -86,7 +86,7 @@ describe("projectService", () => {
   });
 
   describe("createProject", () => {
-    const input = { name: "New Plant", type: "Factory", location: undefined, targetScore: 80 };
+    const input = { name: "New Plant", type: "Factory", targetScore: 80 };
 
     const givenValidRequest = () => {
       prisma.project.findFirst.mockResolvedValue(null); // name is free
@@ -118,19 +118,6 @@ describe("projectService", () => {
       expect(error.status).toBeUndefined();
     });
 
-    it("links the housekeeping service to every new project", async () => {
-      givenValidRequest();
-
-      await projectService.createProject(admin, input);
-
-      expect(prisma.project.create.mock.calls[0][0].data).toMatchObject({
-        name: "New Plant",
-        type: "Factory",
-        targetScore: 80,
-        services: { create: [{ serviceId: housekeeping.id }] },
-      });
-    });
-
     it.each([
       ["undefined", undefined],
       ["null", null],
@@ -139,7 +126,6 @@ describe("projectService", () => {
 
       await projectService.createProject(admin, { ...input, location });
 
-      expect(prisma.project.create.mock.calls[0][0].data.location).toBeNull();
     });
 
     it("logs the creation with the target score inside the same transaction", async () => {

@@ -2,7 +2,7 @@ const { maxFailedAttempts } = require("../config/config");
 const { httpError } = require("../utils/httpErrorUtils");
 
 const refreshTokenInvalidError = () =>
-  httpError(401, "Please sign in again.", undefined, "INVALID");
+  httpError(401, "Please sign in again.", undefined, "REFRESH_TOKEN_INVALID");
 
 const accountLockedError = () =>
   httpError(
