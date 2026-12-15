@@ -12,7 +12,7 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const { PrismaPg } = require("@prisma/adapter-pg");
-// Adjust this path to the `output` in your schema.prisma generator block
+// This path matches the generator output in schema.prisma.
 const { PrismaClient } = require("../generated/prisma/client.ts");
 
 // Prisma 7 requires a driver adapter.
@@ -34,7 +34,7 @@ const PERMISSIONS = [
 ];
 
 // ───────────────────────────── Service ─────────────────────────────
-const SERVICE = { code: "housekeeping", nameEn: "Housekeeping", nameAr: "النظافة" };
+const SERVICE = { code: "housekeeping", name_en: "Housekeeping", name_ar: "النظافة" };
 
 
 // ───────────────────── Components & questions ─────────────────────
@@ -192,21 +192,28 @@ async function seedHousekeeping() {
     async (tx) => {
       for (const [ci, c] of COMPONENTS.entries()) {
         const component = await tx.serviceComponent.upsert({
-          where: { serviceId_sortOrder: { serviceId: service.id, sortOrder: ci + 1 } },
+          where: { service_id_sort_order: { service_id: service.id, sort_order: ci + 1 } },
           update: {},
           create: {
-            serviceId: service.id,
-            nameEn: c.nameEn,
-            nameAr: c.nameAr,
+            service_id: service.id,
+            name_en: c.nameEn,
+            name_ar: c.nameAr,
             weight: c.weight,
-            sortOrder: ci + 1,
+            sort_order: ci + 1,
           },
         });
         for (const [qi, [code, textEn, textAr, weight]] of c.questions.entries()) {
           await tx.question.upsert({
             where: { code },
             update: {},
-            create: { componentId: component.id, code, textEn, textAr, weight, sortOrder: qi + 1 },
+            create: {
+              component_id: component.id,
+              code,
+              text_en: textEn,
+              text_ar: textAr,
+              weight,
+              sort_order: qi + 1,
+            },
           });
         }
       }
@@ -217,7 +224,7 @@ async function seedHousekeeping() {
 }
 
 async function seedAdmin() {
-  const existing = await prisma.user.findFirst({ where: { role: "admin", deletedAt: null } });
+  const existing = await prisma.user.findFirst({ where: { role: "admin", deleted_at: null } });
   if (existing) {
     console.log(`✔ admin already exists (${existing.email}) — left untouched`);
     return;
@@ -235,7 +242,7 @@ async function seedAdmin() {
       name: process.env.ADMIN_NAME?.trim() || "Admin",
       email,
       phone: process.env.ADMIN_PHONE?.trim() || "01229413779",
-      passwordHash: await bcrypt.hash(password, 12),
+      password_hash: await bcrypt.hash(password, 12),
       role: "admin",
     },
   });
@@ -245,7 +252,6 @@ async function seedAdmin() {
 // seed of districts and governments
 
 const API_URL = process.env.API_URL;
-
 const NAME_FIELD = 'name_en';
 
 async function fetchCountryData() {
@@ -261,7 +267,7 @@ async function seedGovernments(apiGovernorates) {
   const dbIdByApiId = new Map();
   for (const apiGovernorate of apiGovernorates) {
     const name = apiGovernorate[NAME_FIELD];
-    const existing = await prisma.government.findUnique({ where: { name } });
+    const existing = await prisma.government.findFirst({ where: { name } });
     const government = existing ?? (await prisma.government.create({ data: { name } }));
     dbIdByApiId.set(apiGovernorate.id, government.id);
   }
@@ -274,10 +280,10 @@ function buildDistrictKey(governmentId, name) {
 
 async function loadExistingDistrictKeys() {
   const districts = await prisma.district.findMany({
-    select: { name: true, government_Id: true },
+    select: { name: true, government_id: true },
   });
 
-  return new Set(districts.map((d) => buildDistrictKey(d.government_Id, d.name)));
+  return new Set(districts.map((d) => buildDistrictKey(d.government_id, d.name)));
 }
 
 function buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys) {
@@ -298,7 +304,7 @@ function buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys) {
     if (seenKeys.has(key)) continue;
 
     seenKeys.add(key);
-    rows.push({ name, government_Id: governmentId });
+    rows.push({ name, government_id: governmentId });
   }
 
   return rows;
