@@ -317,7 +317,7 @@ async function seedDistricts(apiDistricts, governmentIdByApiId) {
   console.log(`Seeded ${count} districts (${apiDistricts.length} received from the API).`);
 }
 
-async function gov_dist_seed() {
+async function syncGovernmentsAndDistricts() {
   const { governorate, district } = await fetchCountryData();
 
   const governmentIdByApiId = await seedGovernments(governorate);
@@ -332,7 +332,7 @@ async function main() {
   await seedPermissions();
   await seedHousekeeping();
   await seedAdmin();
-  await gov_dist_seed();
+  await syncGovernmentsAndDistricts();
 }
 
 main()
