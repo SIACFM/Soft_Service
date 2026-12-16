@@ -4,4 +4,9 @@ async function listPermissions(req, res) {
   res.json(await permissionService.listPermissions());
 }
 
-module.exports = { listPermissions };
+async function getPermissionMatrix(req, res) {
+  res.json(await permissionService.getPermissionMatrix());
+}
+
+
+module.exports = { listPermissions, getPermissionMatrix };

@@ -188,7 +188,6 @@ async function assignPermissions(actor, userId, requestedPermissionCodes) {
   const target = await findActiveUserOrFail(userId);
   assertNotAdmin(target, adminHasAllPermissionsError);
   const permissionCodes = await resolveExistingPermissionCodes(requestedPermissionCodes);
-
   await prisma.$transaction(async (tx) => {
     await replaceUserPermissions(tx, target.id, permissionCodes);
     await logActivity(tx, actor, "Update access", "user", target.id, `${target.name}: ${permissionCodes.join(", ") || "none"}`);
