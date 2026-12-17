@@ -46,7 +46,7 @@ async function lockAccount(userId) {
 }
 
 async function resetFailedAttempts(user) {
-  if (user.failedAttempts === 0) return;
+  if (user.failed_attempts === 0) return;
   await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0 } });
 }
 
@@ -57,7 +57,7 @@ async function assertUserIsEligibleForSignIn(user) {
 if (!user) {
 throw invalidCredentialsError();
 }
-if (user.lockedAt !== null) {
+if (user.locked_at !== null) {
 throw accountLockedError();
 }
 if (!user.isActive) {
