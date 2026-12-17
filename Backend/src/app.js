@@ -20,19 +20,8 @@ app.use(cors({ origin: clientOrigins, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: "100kb" }));
 
-// lzoom el main page image bs
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-app.get('/', (req, res) => {
-  const imagePath = path.join(__dirname, '../assets', 'siactemp.png');
-  res.sendFile(imagePath, (err) => {
-    if (err) {
-      res.status(404).send('Image not found');
-    }
-  });
-});
 
-
+app.get('/', (req,res) => { res.send("HI!?") })
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", usersRoutes);

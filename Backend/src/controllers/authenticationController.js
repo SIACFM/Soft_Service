@@ -1,17 +1,22 @@
 const authenticationService = require("../services/authenticationService");
+const {
+  setRefreshCookie,
+  readRefreshCookie,
+  clearRefreshCookie,
+} = require("../utils/refreshCookieUtils");
 
 async function login(req, res) {
   const { email, password } = req.valid.body;
-  const { authResponse, refreshToken } = await authenticationService.login(email, password);
+  const { accessTokenResponse, refreshToken } = await authenticationService.login(email, password);
   setRefreshCookie(res, refreshToken);
-  res.json(authResponse);
+  res.json(accessTokenResponse);
 }
 
 async function refresh(req, res) {
   try {
-    const { authResponse, refreshToken } = await authenticationService.refresh(readRefreshCookie(req));
+    const { accessTokenResponse, refreshToken } = await authenticationService.refresh(readRefreshCookie(req));
     setRefreshCookie(res, refreshToken);
-    res.json(authResponse);
+    res.json(accessTokenResponse);
   } catch (err) {
     if (err.status === 401) clearRefreshCookie(res); 
     throw err;

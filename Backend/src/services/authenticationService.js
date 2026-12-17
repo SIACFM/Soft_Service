@@ -16,14 +16,15 @@ const { serializeUser } = require("../utils/serializersUtils");
 
 // ── queries ──
 async function findActiveUserById(userId) {
-  return await prisma.user.findFirst({ 
-    where: { id: userId, deletedAt: null }, 
-  });
+  return await prisma.user.findUnique({ 
+    where: { id: userId, deleted_at: null }, 
+});
 }
 
 async function findActiveUserByEmail(email) {
-  return await prisma.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
+ return await prisma.user.findUnique({
+    where: { email: email, deleted_at: null },
+    include: USER_INCLUDE
   });
 }
 
@@ -31,8 +32,8 @@ async function findActiveUserByEmail(email) {
 async function countFailedAttempt(userId) {
   const { failedAttempts } = await prisma.user.update({
     where: { id: userId },
-    data: { failedAttempts: { increment: 1 } },
-    select: { failedAttempts: true },
+    data: { failed_attempts: { increment: 1 } },
+    select: { failed_attempts: true },
   });
   return failedAttempts;
 }
@@ -45,7 +46,7 @@ async function lockAccount(userId) {
 }
 
 async function resetFailedAttempts(user) {
-  if (user.failedAttempts === 0) return;
+  if (user.failed_attempts === 0) return;
   await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0 } });
 }
 
@@ -56,7 +57,7 @@ async function assertUserIsEligibleForSignIn(user) {
 if (!user) {
 throw invalidCredentialsError();
 }
-if (user.lockedAt !== null) {
+if (user.locked_at !== null) {
 throw accountLockedError();
 }
 if (!user.isActive) {
@@ -79,7 +80,7 @@ async function rejectWrongPassword(user) {
 
 // ── token issuing ──
 // The refresh token is NOT part of the body: the controller puts it in a cookie.
-const buildAuthResponse = (user) => ({
+const accessToken = (user) => ({
   accessToken: tokenService.generateAccessToken(user.id),
   tokenType: "Bearer",
   expiresIn: accessTokenTtlSeconds,
@@ -88,7 +89,7 @@ const buildAuthResponse = (user) => ({
 
 async function issueTokenPair(user, familyId) {
   const { token } = await tokenService.issueRefreshToken(prisma, user.id, familyId);
-  return { authResponse: buildAuthResponse(user), refreshToken: token };
+  return { accessTokenResponse: accessToken(user), refreshToken: token };
 }
 
 // ── access token → request user ──
@@ -111,7 +112,7 @@ function parseAccessToken(token) {
 // ── use cases ──
 async function login(email, password) {
   const user = await findActiveUserByEmail(email);
-  const passwordMatches = await verifyPassword(password, user?.passwordHash);
+  const passwordMatches = await verifyPassword(password, user.password_hash);
   if (!passwordMatches) await rejectWrongPassword(user);
   await assertUserIsEligibleForSignIn(user);
   await resetFailedAttempts(user);
@@ -121,7 +122,6 @@ async function login(email, password) {
 // Trades a refresh token for a new access token AND a new refresh token.
 async function refresh(rawRefreshToken) {
   if (!rawRefreshToken) throw refreshTokenInvalidError();
-
   const { userId, familyId } = await tokenService.consumeRefreshToken(rawRefreshToken);
   const user = await findActiveUserById(userId);
   if (!canAuthenticate(user)) {
@@ -148,7 +148,6 @@ async function authenticateAccessToken(token) {
     include: { permissions: { select: { permissionCode: true } } },
   });
   if (!canAuthenticate(user)) throw refreshTokenInvalidError();
-
   return {
     id: user.id,
     name: user.name,
