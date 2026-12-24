@@ -15,8 +15,7 @@ const phone = z
   .string()
   .trim()
   .max(30)
-  .transform((value) => value || null)
-  .nullable();
+  .transform((value) => value || null);
 
 const password = z
   .string({ error: "A password is required." })
@@ -30,7 +29,7 @@ const permissionCodes = z.array(z.string().max(60)).max(50);
 const createUserSchema = z.object({
   name,
   email,
-  phone: phone.optional(),
+  phone,
   password,
   isActive: z.boolean().default(true),
   projectIds: projectIds.default([]),

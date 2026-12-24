@@ -104,4 +104,19 @@ async function deleteProject(actor, projectId) {
   });
 }
 
-module.exports = { listProjects, getProject, createProject, updateProject, deleteProject };
+function buildAccessFilter(user, projectId) {
+  if (user.role === ADMIN_ROLE) return { id: projectId };
+  return {  id: projectId, 
+            members: { some: { user_id: user.id } } };
+}
+
+async function canAccessProject(user, projectId) {
+  const project = await prisma.User_Project.findMany({
+    where: buildAccessFilter(user, projectId),
+    select: { id: true },
+  });
+
+  return project !== null;
+}
+
+module.exports = { listProjects, getProject, createProject, updateProject, deleteProject, canAccessProject };

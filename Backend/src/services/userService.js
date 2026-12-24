@@ -34,7 +34,7 @@ const mustRevokeRefreshTokens = (changes) => Boolean(changes.password) || change
 
 // ── queries ──
 async function findActiveUserOrFail(userId) {
-  const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
+  const user = await prisma.user.findFirst({ where: { id: userId, deleted_at: null } });
   if (!user) throw userNotFoundError();
   return user;
 }
@@ -58,7 +58,7 @@ async function assertEmailIsFree(email, excludedUserId) {
 // Checks that all projects exist and are not deleted. Returns the ids without duplicates.
 async function resolveExistingProjectIds(projectIds) {
   const uniqueIds = [...new Set(projectIds)];
-  const count = await prisma.project.count({ where: { id: { in: uniqueIds }, deletedAt: null } });
+  const count = await prisma.project.count({ where: { id: { in: uniqueIds }, deleted_at: null } });
   if (count !== uniqueIds.length) throw projectsNotFoundError();
   return uniqueIds;
 }
@@ -74,7 +74,7 @@ async function replaceUserPermissions(tx, userId, permissionCodes) {
   await tx.userPermission.deleteMany({ where: { userId } });
   if (permissionCodes.length === 0) return;
   await tx.userPermission.createMany({
-    data: permissionCodes.map((permissionCode) => ({ userId, permissionCode })),
+    data: permissionCodes.map((permission_code) => ({ userId, permission_code })),
   });
 }
 
@@ -87,9 +87,9 @@ async function buildUpdateData({ password, ...fields }) {
 // ── use cases ──
 async function listUsers() {
   const users = await prisma.user.findMany({
-    where: { deletedAt: null },
+    where: { deleted_at: null },
     include: USER_INCLUDE,
-    orderBy: { createdAt: "asc" },
+    orderBy: { created_at: "asc" },
   });
   return users.map(serializeUser);
 }

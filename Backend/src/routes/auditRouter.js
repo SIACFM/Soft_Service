@@ -1,0 +1,18 @@
+const express = require('express');
+
+const auditController = require('../controllers/auditController');
+const { authenticate, requirePermission, requireProjectAccess } = require('../middleware/authenticationMiddleware');
+const auditUpload = require('../middleware/auditUploadMiddleware');
+const { PERMISSION_CODES } = require('../constants/permissions');
+
+const router = express.Router();
+
+const canSubmit = [authenticate, requirePermission(PERMISSION_CODES.SUBMIT_AUDIT), requireProjectAccess];
+const canViewHistory = [authenticate, requirePermission(PERMISSION_CODES.HISTORY_PAGE)];
+
+router.post('/projects/:projectId/audits', canSubmit, auditUpload, auditController.submitAudit);
+router.get('/audits', canViewHistory, auditController.listAudits);
+router.get('/audits/:auditId', canViewHistory, auditController.getAudit);
+router.get('/audits/:auditId/images/:imageId', canViewHistory, auditController.getAuditImage);
+
+module.exports = router;

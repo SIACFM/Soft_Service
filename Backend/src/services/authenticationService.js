@@ -144,8 +144,8 @@ async function getCurrentUser(userId) {
 async function authenticateAccessToken(token) {
   const userId = parseAccessToken(token);
   const user = await prisma.user.findFirst({
-    where: { id: userId, deletedAt: null },
-    include: { permissions: { select: { permissionCode: true } } },
+    where: { id: userId, deleted_at: null },
+    include: { permissions: { select: { permission_code: true } } },
   });
   if (!canAuthenticate(user)) throw refreshTokenInvalidError();
   return {

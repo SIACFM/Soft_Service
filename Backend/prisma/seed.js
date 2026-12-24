@@ -249,6 +249,24 @@ async function seedAdmin() {
   console.log(`✔ admin created (${email})`);
 }
 
+// seed admin permission
+async function seedAdminPermissions(prisma) {
+  const adminUsers = await prisma.user.findMany({
+    where: { role: 'admin', deleted_at: null },
+    select: { id: true, email: true },
+  });
+  const permissions = await prisma.permission.findMany({ select: { code: true } });
+  if (!adminUsers.length) throw new Error('Cannot seed UserPermission: no active admin user exists.');
+
+  const rows = adminUsers.flatMap((user) => permissions.map(({ code }) => ({
+    user_id: user.id,
+    permission_code: code,
+  })));
+  if (rows.length) await prisma.userPermission.createMany({ data: rows, skipDuplicates: true });
+  console.log(`✔ user_permissions: admin grants ensured for ${adminUsers.length} admin(s)`);
+}
+
+
 // seed of districts and governments
 
 const API_URL = process.env.API_URL;
@@ -339,6 +357,7 @@ async function main() {
   await seedHousekeeping();
   await seedAdmin();
   await syncGovernmentsAndDistricts();
+  await seedAdminPermissions(prisma)
 }
 
 main()

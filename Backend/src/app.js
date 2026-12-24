@@ -9,10 +9,9 @@ const usersRoutes = require("./routes/userRouter");
 const projectsRoutes = require("./routes/projectRouter");
 const branchesRoutes = require("./routes/branchRouter");
 const permissionsRoutes = require("./routes/permissionsRouter");
+const auditRouter = require ("./routes/auditRouter")
 const { notFound, errorHandler } = require("./middleware/errorHandlerMiddleware");
 const path = require("path");
-const { fileURLToPath } = require("url"); 
-
 const app = express();
 
 app.use(helmet());
@@ -28,6 +27,7 @@ app.use("/api/users", usersRoutes);
 app.use("/api/projects", projectsRoutes);
 app.use("/api/branches", branchesRoutes);
 app.use("/api/permissions", permissionsRoutes);
+app.use("/api/audit", auditRouter)
 
 app.use(notFound);
 app.use(errorHandler);

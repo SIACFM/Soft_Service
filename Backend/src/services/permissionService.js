@@ -43,4 +43,12 @@ async function getPermissionMatrix() {
   };
 }
 
-module.exports = { listPermissions, resolveExistingPermissionCodes, getPermissionMatrix };
+async function userHasPermission(userId, permissionCode) {
+  const grant = await prisma.UserPermission.findUnique({
+    where: { user_id_permission_code: { user_id: userId, permission_code: permissionCode } },
+    select: { user_id: true },
+  });
+  return grant !== null;
+}
+
+module.exports = { listPermissions, resolveExistingPermissionCodes, getPermissionMatrix, userHasPermission };

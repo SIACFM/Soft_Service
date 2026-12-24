@@ -92,7 +92,7 @@ model User {
   deleted_at      DateTime? @map("deleted_at") @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   permissions   UserPermission[]
-  projects      ProjectUser[]
+  projects      User_Project[]
   audits        Audit[]
   casCreated    CorrectiveAction[] @relation("CaCreatedBy")
   casClosed     CorrectiveAction[] @relation("CaClosedBy")
@@ -145,7 +145,8 @@ model Project {
   target_score Decimal  @map("target_score") @db.Decimal(5, 2)
   created_at   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   deleted_at   DateTime? @map("deleted_at") @db.Timestamptz(6)
-  users    ProjectUser[]
+  audits        Audit[]
+  users    User_Project[]
   cas      CorrectiveAction[]
   @@map("projects")
   @@index([name, type_id])
@@ -191,12 +192,13 @@ model Branch {
   project   Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
   @@map("branch")
   @@index([id,site_name])
+  audits        Audit[]
   branchServices Branch_Service[]
 }
 
-model ProjectUser {
-  project_id Int @map("project_id")
+model User_Project {
   user_id    Int @map("user_id")
+  project_id Int @map("project_id")
   project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
   @@id([project_id, user_id])
@@ -213,6 +215,8 @@ model Service {
   @@map("services")
   @@index([name_en, name_ar])
   branchServices Branch_Service[]
+  audits        Audit[]
+
 }
 
 model Branch_Service {
@@ -264,9 +268,13 @@ model Audit {
   service_id    Int      @map("service_id") @db.SmallInt
   auditor_id    Int      @map("auditor_id")
   branch_id     Int      @map("branch_id")
+  project_id    Int      @map("project_id")                       
   submitted_at  DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
   audit_score Decimal  @map("audit_score") @db.Decimal(5, 2) // 0-100
   auditor        User           @relation(fields: [auditor_id], references: [id], onDelete: Restrict)
+  service     Service        @relation(fields: [service_id], references: [id], onDelete: Restrict)
+  branch     Branch         @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  project   Project        @relation(fields: [project_id], references: [id], onDelete: Restrict)
   component_scores AuditComponentScore[]
   answers         AuditAnswer[]
   cas             CorrectiveAction[]
@@ -341,7 +349,7 @@ model CorrectiveAction {
   closed_at   DateTime?  @map("closed_at") @db.Timestamptz(6)
   closed_by_id Int?       @map("closed_by")
   project  Project           @relation(fields: [project_id], references: [id], onDelete: Cascade)
-  audit    Audit?            @relation(fields: [audit_id], references: [id], onDelete: Cascade)
+  audit    Audit            @relation(fields: [audit_id], references: [id], onDelete: Cascade)
   created_by User             @relation("CaCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   closed_by  User?            @relation("CaClosedBy", fields: [closed_by_id], references: [id], onDelete: Restrict)
   history   CaStatusHistory[]
