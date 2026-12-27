@@ -30,28 +30,28 @@ async function findActiveUserByEmail(email) {
 
 // Increments inside the database so two parallel wrong guesses both count.
 async function countFailedAttempt(userId) {
-  const { failedAttempts } = await prisma.user.update({
+  const { failed_attempts } = await prisma.user.update({
     where: { id: userId },
     data: { failed_attempts: { increment: 1 } },
     select: { failed_attempts: true },
   });
-  return failedAttempts;
+  return failed_attempts;
 }
 
 async function lockAccount(userId) {
   await prisma.user.updateMany({ 
-    where: { id: userId, lockedAt: null }, 
-    data: { lockedAt: new Date() } 
+    where: { id: userId, locked_at: null }, 
+    data: { locked_at: new Date() } 
   });
 }
 
 async function resetFailedAttempts(user) {
   if (user.failed_attempts === 0) return;
-  await prisma.user.update({ where: { id: user.id }, data: { failedAttempts: 0 } });
+  await prisma.user.update({ where: { id: user.id }, data: { failed_attempts: 0 } });
 }
 
 // ── rules ──
-const canAuthenticate = (user) => Boolean(user) && user.isActive && !user.lockedAt;
+const canAuthenticate = (user) => Boolean(user) && user.isActive && !user.locked_at;
 
 async function assertUserIsEligibleForSignIn(user) {
 if (!user) {
@@ -112,11 +112,12 @@ function parseAccessToken(token) {
 // ── use cases ──
 async function login(email, password) {
   const user = await findActiveUserByEmail(email);
+  if (!user) throw invalidCredentialsError();
   const passwordMatches = await verifyPassword(password, user.password_hash);
   if (!passwordMatches) await rejectWrongPassword(user);
   await assertUserIsEligibleForSignIn(user);
   await resetFailedAttempts(user);
-  return issueTokenPair(user); 
+  return issueTokenPair(user);
 }
 
 // Trades a refresh token for a new access token AND a new refresh token.
@@ -147,7 +148,11 @@ async function authenticateAccessToken(token) {
     where: { id: userId, deleted_at: null },
     include: { permissions: { select: { permission_code: true } } },
   });
-  if (!canAuthenticate(user)) throw refreshTokenInvalidError();
+  
+  if (!user) throw invalidAccessTokenError();
+  if (user.locked_at) throw accountLockedError();
+  if (!user.isActive) throw accountDeactivatedError();
+
   return {
     id: user.id,
     name: user.name,
@@ -155,7 +160,7 @@ async function authenticateAccessToken(token) {
     phone: user.phone,
     role: user.role,
     isActive: user.isActive,
-    permissions: new Set(user.permissions.map(({ permissionCode }) => permissionCode)),
+    permissions: new Set( user.permissions.map(({ permission_code }) => permission_code),),  
   };
 }
 

@@ -23,10 +23,10 @@ async function moveImages(files, folder) {
 
     const rows = images.get(file.questionId) ?? [];
     rows.push({
-      path: relativePath,
-      originalName: file.originalname,
-      mimeType: file.detectedMime,
-      size: file.size,
+      storage_key: relativePath,
+      original_name: file.originalname,
+      mime_type: file.detectedMime,
+      size_bytes: file.size,
     });
     images.set(file.questionId, rows);
   }

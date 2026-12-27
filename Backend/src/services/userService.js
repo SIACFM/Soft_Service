@@ -13,7 +13,6 @@ const { onUniqueViolation } = require("../utils/dbErrorsUtils");
 const { USER_INCLUDE } = require("../utils/prismaIncludesUtils");
 const { serializeUser } = require("../utils/serializersUtils");
 const { ROLES } = require("../constants/roles");
-const { DEFAULT_PERMISSIONS } = require("../constants/permissions");
 const { logActivity } = require("./activityLogService");
 const { revokeAllForUser } = require("./tokenService");
 const { resolveExistingPermissionCodes } = require("./permissionService");
@@ -47,7 +46,7 @@ async function assertEmailIsFree(email, excludedUserId) {
   const clash = await prisma.user.findFirst({
     where: {
       email: { equals: email, mode: "insensitive" },
-      deletedAt: null,
+      deleted_at: null,
       ...(excludedUserId && { id: { not: excludedUserId } }),
     },
     select: { id: true },
@@ -65,23 +64,36 @@ async function resolveExistingProjectIds(projectIds) {
 
 // ── writes inside a transaction ──
 async function replaceUserProjects(tx, userId, projectIds) {
-  await tx.projectUser.deleteMany({ where: { userId } });
-  if (projectIds.length === 0) return;
-  await tx.projectUser.createMany({ data: projectIds.map((projectId) => ({ userId, projectId })) });
+await tx.user_Project.deleteMany({
+  where: { user_id: target.id },
+  });  
+  if (!projectIds.length) return;
+  await tx.user_Project.createMany({
+    data: projectIds.map((project_id) => ({ user_id: userId, project_id })),
+  });
 }
 
 async function replaceUserPermissions(tx, userId, permissionCodes) {
-  await tx.userPermission.deleteMany({ where: { userId } });
-  if (permissionCodes.length === 0) return;
+  await tx.userPermission.deleteMany({ where: { user_id: userId } });
+  if (!permissionCodes.length) return;
+
   await tx.userPermission.createMany({
-    data: permissionCodes.map((permission_code) => ({ userId, permission_code })),
+    data: permissionCodes.map((permission_code) => ({
+      user_id: userId,
+      permission_code,
+    })),
   });
 }
 
 // A new password also clears the lock, so the user can sign in straight away.
 async function buildUpdateData({ password, ...fields }) {
   if (!password) return fields;
-  return { ...fields, passwordHash: await hashPassword(password), failedAttempts: 0, lockedAt: null };
+  return {
+    ...fields,
+    password_hash: await hashPassword(password),
+    failed_attempts: 0,
+    locked_at: null,
+  };
 }
 
 // ── use cases ──
@@ -99,38 +111,59 @@ async function getUserById(userId) {
   return loadSerializedUser(user.id);
 }
 
-async function createUser(actor, { name, email, phone, password, isActive, projectIds }) {
+async function createUser(
+  actor,
+  {
+    name,
+    email,
+    phone,
+    password,
+    isActive,
+    projectIds,
+    permissions: requestedPermissionCodes,
+  },
+) {
   await assertEmailIsFree(email);
-  const [projects, permissions, passwordHash] = await Promise.all([
+  const [projects, permissionCodes, passwordHash] = await Promise.all([
     resolveExistingProjectIds(projectIds),
-    resolveExistingPermissionCodes(DEFAULT_PERMISSIONS),
+    resolveExistingPermissionCodes(requestedPermissionCodes),
     hashPassword(password),
   ]);
-  // 2) One transaction: the user, his projects, his permissions and the log line.
-  // 3) The unique index is the real guarantee if two Admin clicks race past step 1.
-  const user = await onUniqueViolation(emailTakenError, () =>
+  const userId = await onUniqueViolation(emailTakenError, () =>
     prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({
         data: {
           name,
           email,
-          phone: phone ?? null,
-          passwordHash,
+          phone,
+          password_hash: passwordHash,
           role: ROLES.USER,
           isActive,
-          projects: { 
-            create: projects.map((projectId) => ({ projectId })) 
+          projects: {
+            create: projects.map((projectId) => ({
+              project: { connect: { id: projectId } },
+            })),
           },
-          permissions: { 
-            create: permissions.map((permissionCode) => ({ permissionCode })) 
-            },
+          permissions: {
+            create: permissionCodes.map((code) => ({
+              permission: { connect: { code } },
+            })),
+          },
         },
+        select: { id: true, name: true, email: true },
       });
-      await logActivity(tx, actor, "Create user", "user", createdUser.id, `${createdUser.name} <${createdUser.email}>`);
-      return createdUser;
+      await logActivity(
+        tx,
+        actor,
+        "Create user",
+        "user",
+        createdUser.id,
+        `${createdUser.name} <${createdUser.email}>`,
+      );
+      return createdUser.id;
     }),
   );
-  return serializeUser(user);
+  return loadSerializedUser(userId);
 }
 
 async function updateUser(actor, userId, changes) {
@@ -153,12 +186,11 @@ async function updateUser(actor, userId, changes) {
 async function deleteUser(actor, userId) {
   const target = await findActiveUserOrFail(userId);
   assertNotAdmin(target, adminCannotBeDeletedError);
-
   await prisma.$transaction(async (tx) => {
-    await tx.userPermission.deleteMany({ where: { userId: target.id } });
-    await tx.projectUser.deleteMany({ where: { userId: target.id } });
-    await tx.refreshToken.deleteMany({ where: { userId: target.id } });
-    await tx.user.update({ where: { id: target.id }, data: { deletedAt: new Date(), isActive: false } });
+    await tx.userPermission.deleteMany({ where: { user_id: target.id } });
+    await tx.User_Project.deleteMany({ where: { user_id: target.id } });
+    await tx.refreshToken.deleteMany({ where: { user_id: target.id } });
+    await tx.user.update({ where: { id: target.id }, data: { deleted_at: new Date(), isActive: false } });
     await logActivity(tx, actor, "Delete user", "user", target.id, `${target.name} <${target.email}>`);
   });
 }
@@ -166,7 +198,7 @@ async function deleteUser(actor, userId) {
 async function unlockUser(actor, userId) {
   const target = await findActiveUserOrFail(userId);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: target.id }, data: { failedAttempts: 0, lockedAt: null } });
+    await tx.user.update({ where: { id: target.id }, data: { failed_attempts: 0, locked_at: null } });
     await logActivity(tx, actor, "Unlock user", "user", target.id, target.name);
   });
   return loadSerializedUser(target.id);

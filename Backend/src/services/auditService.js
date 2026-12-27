@@ -1,10 +1,10 @@
 const { prisma } = require("../config/database");
 const { parsePayload, validateAudit } = require('../validators/auditValidator');
 const { scoreAudit, round2 } = require('../utils/auditScoring');
-const { nextAuditNumber } = require('../utils/auditNumber');
-const { buildAccessFilter } = require('../services/projectService');
 const storage = require('../utils/auditStorage');
-const HttpError = require('../utils/httpErrorUtils');
+const { HttpError } = require("../utils/httpErrorUtils");
+const { ROLES } = require("../constants/roles");
+const {nextAuditNumber} = require("../utils/auditNumberUtils")
 
 const PAGE_SIZE = 20;
 const AUDIT_SUMMARY = {
@@ -14,10 +14,18 @@ const AUDIT_SUMMARY = {
   submitted_at: true,
   service: { select: { id: true, code: true, name_en: true, name_ar: true } },
   branch: { select: { id: true, site_name: true } },
+  project: { select: { id: true, name: true } },
   auditor: { select: { id: true, name: true } },
 };
 
-const visibleAudits = (user) => ({ project: buildAccessFilter(user, project_id) });
+const visibleAudits = (user) => ({
+  project: {
+    deleted_at: null,
+    ...(user.role === ROLES.ADMIN
+      ? {}
+      : { users: { some: { user_id: user.id } } }),
+  },
+});
 
 function toOptionalId(value) {
   const id = Number(value);
@@ -90,7 +98,14 @@ async function saveImages(tx, auditId, images) {
     select: { id: true, question_id: true },
   });
   const rows = answers.flatMap(({ id, question_id }) =>
-    images.get(question_id).map((image) => ({ answer_id: id, ...image })),
+    images.get(question_id).map((image,index) => ({ 
+     answer_id: id,
+    position: index + 1,
+    storage_key: image.storage_key,
+    original_name: image.original_name,
+    mime_type: image.mime_type,
+    size_bytes: image.size_bytes, 
+  })),
   );
   await tx.answerImage.createMany({ data: rows });
 }
@@ -99,8 +114,7 @@ function saveAudit({ user, branch, payload, answers, result, images }) {
   return prisma.$transaction(async (tx) => {
     const audit = await tx.audit.create({
       data: {
-        audit_no: await nextAuditNumber(tx),
-        client_request_id: payload.client_request_id,
+        audit_no: await nextAuditNumber(tx, branch.project.name),
         service_id: payload.service_id,
         auditor_id: user.id,
         branch_id: branch.id,
@@ -142,20 +156,33 @@ async function createAudit({ user, branch, payload, files }) {
   }
 }
 // ----------------------------- cases ( submit, list, getbyid, img ) ----------------------------------
-async function submitAudit({ user, branch, rawPayload, files }) {
+async function submitAudit({user, projectId, branchId, rawPayload, files = [],}) {
   try {
-    const payload = parsePayload(rawPayload); // defined in the validator
-    const findExisting = () => findByRequestId(payload.client_request_id, user, project_id);
-    const existing = await findExisting();
-    if (existing) return { audit: existing, isNew: false };
-    try {
-      const audit = await createAudit({ user, branch, payload, files });
-      return { audit, isNew: true };
-    } catch (error) {
-      const duplicate = error.code === 'P2002' ? await findExisting() : null;
-      if (duplicate) return { audit: duplicate, isNew: false };
-      throw error;
+    if (!Number.isSafeInteger(projectId) || projectId < 1 ||!Number.isSafeInteger(branchId) || branchId < 1) {
+      throw new HttpError(400, "Invalid project or branch");
     }
+    const payload = parsePayload(rawPayload);
+    if ( payload.project_id !== projectId || payload.branch_id !== branchId ) {
+      throw new HttpError(400, "Project or branch does not match the request");
+    }
+    const branch = await prisma.branch.findFirst({
+      where: {
+        id: branchId,
+        project_id: projectId,
+        project: { deleted_at: null },
+      },
+      select: { 
+        id: true, 
+        project_id: true, 
+        project: { select: { name: true } }, 
+      },
+    });
+
+    if (!branch) {
+      throw new HttpError(404, "Branch not found in this project");
+    }
+    const audit = await createAudit({ user, branch, payload, files });
+    return { audit, isNew: true };
   } finally {
     await storage.removeTempFiles(files);
   }

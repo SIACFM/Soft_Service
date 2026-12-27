@@ -4,10 +4,10 @@ async function submitAudit(req, res) {
   const { audit, isNew } = await auditService.submitAudit({
     user: req.user,
     projectId: Number(req.params.projectId),
+    branchId: Number(req.params.branchId),
     rawPayload: req.body?.payload,
     files: req.files ?? [],
   });
-
   res.status(isNew ? 201 : 200).json(audit);
 }
 

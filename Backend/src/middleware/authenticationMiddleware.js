@@ -4,7 +4,6 @@ const {PERMISSION_CODES} = require ("../constants/permissions")
 const {
   authenticationRequiredError,
   adminRequiredError,
-  permissionDeniedError,
 } = require("../errors/accessControlErrors");
 const { ROLES } = require("../constants/roles");
 const {HttpError} = require('../utils/httpErrorUtils');
@@ -44,21 +43,18 @@ function requirePermission(permissionCode) {
   };
 }
 
-function parseProjectId(value) {
-  const projectId = Number(value);
-  if (!Number.isInteger(projectId) || projectId < 1) {
-    throw new HttpError(404, 'Project not found');
-  }
-  return projectId;
-}
 
 async function requireProjectAccess(req, res, next) {
-  const projectId = parseProjectId(req.params.projectId);
+  const projectId = Number(req.params.projectId);
+
+  if (!Number.isSafeInteger(projectId) || projectId < 1) {
+    throw new HttpError(404, "Project not found");
+  }
+
   if (!(await canAccessProject(req.user, projectId))) {
-    throw new HttpError(404, 'Project not found');
+    throw new HttpError(404, "Project not found");
   }
 
   next();
 }
-
 module.exports = { authenticate, requireAdmin, requirePermission, requireProjectAccess };

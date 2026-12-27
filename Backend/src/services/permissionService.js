@@ -18,33 +18,33 @@ async function resolveExistingPermissionCodes(codes) {
 }
 
 async function getPermissionMatrix() {
-  const {permissions, users} = await Promise.all([
+  const [permissions, users] = await Promise.all([
     prisma.permission.findMany({
       orderBy: [{ kind: "desc" }, { code: "asc" }],
       select: { code: true, kind: true, label: true },
     }),
     prisma.user.findMany({
-      where : { deletedAt: null },
+      where: { deleted_at: null },
       select: {
         id: true,
-        username: true,
+        name: true,
         permissions: { select: { permission_code: true } },
       },
-      orderBy: { username: "asc" },
+      orderBy: { name: "asc" },
     }),
   ]);
   return {
     permissions,
     users: users.map((user) => ({
       id: user.id,
-      name: user.username,
-      granted: user.permissions.map((p) => p.permission_code),
+      name: user.name,
+      granted: user.permissions.map(({ permission_code }) => permission_code),
     })),
   };
 }
 
 async function userHasPermission(userId, permissionCode) {
-  const grant = await prisma.UserPermission.findUnique({
+  const grant = await prisma.userPermission.findUnique({
     where: { user_id_permission_code: { user_id: userId, permission_code: permissionCode } },
     select: { user_id: true },
   });

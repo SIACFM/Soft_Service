@@ -2,14 +2,15 @@ const { prisma } = require("../config/database");
 const {
   projectNotFoundError,
   projectNameTakenError,
-  housekeepingServiceMissingError,
 } = require("../errors/projectServiceErrors");
 const { onUniqueViolation } = require("../utils/dbErrorsUtils");
 const { PROJECT_INCLUDE } = require("../utils/prismaIncludesUtils");
 const { serializeProject } = require("../utils/serializersUtils");
 const { isAdmin, projectScope } = require("../utils/projectScopeUtils");
-const { HOUSEKEEPING_SERVICE_CODE } = require("../constants/serviceCodes");
+const { httpError } = require("../utils/httpErrorUtils");
 const { logActivity } = require("./activityLogService");
+const { ROLES } = require("../constants/roles");
+
 
 // ── queries ──
 const buildInclude = (actor) => ({
@@ -31,7 +32,7 @@ async function assertNameIsFree(name, excludedProjectId) {
   const clash = await prisma.project.findFirst({
     where: {
       name: { equals: name, mode: "insensitive" },
-      deletedAt: null,
+      deleted_at: null,
       ...(excludedProjectId && { id: { not: excludedProjectId } }),
     },
     select: { id: true },
@@ -39,11 +40,13 @@ async function assertNameIsFree(name, excludedProjectId) {
   if (clash) throw projectNameTakenError();
 }
 
-// The housekeeping service is created by the seed script; every new project gets it.
-async function findHousekeepingService() {
-  const service = await prisma.service.findUnique({ where: { code: HOUSEKEEPING_SERVICE_CODE } });
-  if (!service) throw housekeepingServiceMissingError();
-  return service;
+async function resolveTypeId(name) {
+  const type = await prisma.type.findFirst({
+    where: { name },
+    select: { id: true },
+  });
+  if (!type) throw httpError(422, "Project type not found");
+  return type.id;
 }
 
 // ── use cases ──
@@ -62,18 +65,21 @@ async function getProject(actor, projectId) {
 
 async function createProject(actor, { name, type, targetScore }) {
   await assertNameIsFree(name);
-  const service = await findHousekeepingService();
+  const type_id = await resolveTypeId(type);
   const project = await onUniqueViolation(projectNameTakenError, () =>
     prisma.$transaction(async (tx) => {
       const created = await tx.project.create({
-        data: {
-          name,
-          type,
-          targetScore,
-        },
+        data: { name, type_id, target_score: targetScore },
         include: buildInclude(actor),
       });
-      await logActivity(tx, actor, "Create project", "project", created.id, `${created.name} (target ${targetScore}%)`);
+      await logActivity(
+        tx,
+        actor,
+        "Create project",
+        "project",
+        created.id,
+        `${created.name} (target ${targetScore}%)`,
+      );
       return created;
     }),
   );
@@ -82,11 +88,28 @@ async function createProject(actor, { name, type, targetScore }) {
 
 async function updateProject(actor, projectId, changes) {
   const project = await findVisibleProject(actor, projectId);
-  if (changes.name) await assertNameIsFree(changes.name, project.id);
+  if (changes.name) {
+    await assertNameIsFree(changes.name, project.id);
+  }
+  const data = {};
+  if (changes.name !== undefined) data.name = changes.name;
+  if (changes.targetScore !== undefined) {
+    data.target_score = changes.targetScore;
+  }
+  if (changes.type !== undefined) {
+    data.type_id = await resolveTypeId(changes.type);
+  }
   await onUniqueViolation(projectNameTakenError, () =>
     prisma.$transaction(async (tx) => {
-      await tx.project.update({ where: { id: project.id }, data: changes });
-      await logActivity(tx, actor, "Edit project", "project", project.id, `${project.name}: ${Object.keys(changes).join(", ")}`);
+      await tx.project.update({ where: { id: project.id }, data });
+      await logActivity(
+        tx,
+        actor,
+        "Edit project",
+        "project",
+        project.id,
+        `${project.name}: ${Object.keys(changes).join(", ")}`,
+      );
     }),
   );
   return getProject(actor, project.id);
@@ -96,7 +119,7 @@ async function updateProject(actor, projectId, changes) {
 async function deleteProject(actor, projectId) {
   const project = await findVisibleProject(actor, projectId);
   await prisma.$transaction(async (tx) => {
-    await tx.project.update({ where: { id: project.id }, data: { deletedAt: new Date() } });
+    await tx.project.update({ where: { id: project.id }, data: { deleted_at: new Date() } });
     await logActivity(
       tx, actor, "Delete project", "project", project.id,
       `${project.name}: hidden, ${project._count.audits} audit(s) and ${project._count.cas} CA(s) kept`,
@@ -104,19 +127,17 @@ async function deleteProject(actor, projectId) {
   });
 }
 
-function buildAccessFilter(user, projectId) {
-  if (user.role === ADMIN_ROLE) return { id: projectId };
-  return {  id: projectId, 
-            members: { some: { user_id: user.id } } };
-}
-
 async function canAccessProject(user, projectId) {
-  const project = await prisma.User_Project.findMany({
-    where: buildAccessFilter(user, projectId),
+  const project = await prisma.project.findFirst({
+    where: {
+      id: projectId,
+      deleted_at: null,
+      ...(isAdmin(user) ? {} : { users: { some: { user_id: user.id } } }),
+    },
     select: { id: true },
   });
 
-  return project !== null;
+  return Boolean(project);
 }
 
 module.exports = { listProjects, getProject, createProject, updateProject, deleteProject, canAccessProject };

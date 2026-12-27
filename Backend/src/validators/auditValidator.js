@@ -1,8 +1,6 @@
 const { fromFile } = require('file-type');
-
 const { createAuditDTO } = require('../dtos/createAuditDto');
-const HttpError = require('../utils/httpErrorUtils');
-
+const { HttpError } = require("../utils/httpErrorUtils");
 const MAX_IMAGES_PER_QUESTION = 3;
 const IMAGE_FIELD = /^q_(\d+)$/;
 

@@ -14,15 +14,20 @@ const email = z
 const phone = z
   .string()
   .trim()
-  .max(30)
-  .transform((value) => value || null);
+  .min(12, "Phone is required")
+  .max(12);
 
 const password = z
   .string({ error: "A password is required." })
   .refine(isStrongPassword, PASSWORD_RULE_MESSAGE);
 
-const projectIds = z.array(id).max(500);
-const permissionCodes = z.array(z.string().max(60)).max(50);
+const projectIds = z
+  .array(id)
+  .max(500);
+
+const permissionCodes = z
+  .array(z.string().trim().min(1).max(60))
+  .max(50);
 
 // Role is always "user" (the single Admin is created by the seed). Pages and actions
 // are not part of this form: a new user gets the defaults, the Access page edits them.
@@ -32,7 +37,8 @@ const createUserSchema = z.object({
   phone,
   password,
   isActive: z.boolean().default(true),
-  projectIds: projectIds.default([]),
+  projectIds,
+  permissions: permissionCodes,
 });
 
 const updateUserSchema = z
