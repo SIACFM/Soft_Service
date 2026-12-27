@@ -65,7 +65,7 @@ async function resolveExistingProjectIds(projectIds) {
 // ── writes inside a transaction ──
 async function replaceUserProjects(tx, userId, projectIds) {
 await tx.user_Project.deleteMany({
-  where: { user_id: target.id },
+  where: { user_id: userId },
   });  
   if (!projectIds.length) return;
   await tx.user_Project.createMany({
@@ -188,7 +188,7 @@ async function deleteUser(actor, userId) {
   assertNotAdmin(target, adminCannotBeDeletedError);
   await prisma.$transaction(async (tx) => {
     await tx.userPermission.deleteMany({ where: { user_id: target.id } });
-    await tx.User_Project.deleteMany({ where: { user_id: target.id } });
+    await tx.user_Project.deleteMany({ where: { user_id: target.id } });
     await tx.refreshToken.deleteMany({ where: { user_id: target.id } });
     await tx.user.update({ where: { id: target.id }, data: { deleted_at: new Date(), isActive: false } });
     await logActivity(tx, actor, "Delete user", "user", target.id, `${target.name} <${target.email}>`);
