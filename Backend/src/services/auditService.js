@@ -29,7 +29,7 @@ const visibleAudits = (user) => ({
 
 function toOptionalId(value) {
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : undefined;
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
 
 async function isServiceEnabledForBranch(branchId, serviceId) {

@@ -264,7 +264,7 @@ model Question {
 model Audit {
   id           Int      @id @default(autoincrement())
   // Aud-dd-mm-yy-NNN-Project Name
-  audit_no      String   @unique @map("audit_no") // starting from 1 
+  audit_no      String   @unique @map("audit_no")
   service_id    Int      @map("service_id") @db.SmallInt
   auditor_id    Int      @map("auditor_id")
   branch_id     Int      @map("branch_id")
@@ -283,7 +283,7 @@ model Audit {
 }
 
 model AuditCounter {
-  id         Int @id @default(1) @db.SmallInt
+  id         Int @id @default(autoincrement()) @db.SmallInt
   lastNumber Int @default(0) @map("last_number")
 
   @@map("audit_counter")
