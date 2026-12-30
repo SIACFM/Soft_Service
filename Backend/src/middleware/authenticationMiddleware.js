@@ -1,10 +1,13 @@
 const { authenticateAccessToken } = require("../services/authenticationService");
+const { canAccessProject } = require('../services/projectService');
+const {PERMISSION_CODES} = require ("../constants/permissions")
 const {
   authenticationRequiredError,
   adminRequiredError,
-  permissionDeniedError,
 } = require("../errors/accessControlErrors");
 const { ROLES } = require("../constants/roles");
+const {HttpError} = require('../utils/httpErrorUtils');
+const {userHasPermission} = require ("../services/permissionService")
 
 // Extracts the token from "Authorization: Bearer <jwt>". Returns undefined if the header is not valid.
 function readBearerToken(req) {
@@ -15,7 +18,6 @@ function readBearerToken(req) {
 async function authenticate(req, res, next) {
   const token = readBearerToken(req);
   if (!token) throw authenticationRequiredError();
-
   req.user = await authenticateAccessToken(token);
   next();
 }
@@ -25,14 +27,34 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-function requirePermission(...codes) {
-  return (req, res, next) => {
-    if (req.user?.role === ROLES.ADMIN) return next();
-    if (!codes.every((code) => req.user?.permissions.has(code))) {
-      throw permissionDeniedError();
+const KNOWN_CODES = new Set(Object.values(PERMISSION_CODES));
+
+function requirePermission(permissionCode) {
+  if (!KNOWN_CODES.has(permissionCode)) {
+    throw new Error(`Unknown permission code: ${permissionCode}`);
+  }
+
+  return async function checkPermission(req, res, next) {
+    if (!(await userHasPermission(req.user.id, permissionCode))) {
+      throw new HttpError(403, 'You do not have permission to do this');
     }
+
     next();
   };
 }
 
-module.exports = { authenticate, requireAdmin, requirePermission };
+
+async function requireProjectAccess(req, res, next) {
+  const projectId = Number(req.params.projectId);
+
+  if (!Number.isSafeInteger(projectId) || projectId < 1) {
+    throw new HttpError(404, "Project not found");
+  }
+
+  if (!(await canAccessProject(req.user, projectId))) {
+    throw new HttpError(404, "Project not found");
+  }
+
+  next();
+}
+module.exports = { authenticate, requireAdmin, requirePermission, requireProjectAccess };

@@ -161,14 +161,14 @@ const COMPONENTS = [
 // Same rule the app enforces: 8+ chars with letters, numbers and a special character.
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
-async function seedPermissions() {
+async function seedPermissions(prisma) {
   for (const p of PERMISSIONS) {
     await prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p });
   }
   console.log(`✔ permissions: ${PERMISSIONS.length}`);
 }
 
-async function seedHousekeeping() {
+async function seedHousekeeping(prisma) {
   // Fail early on a typo, before anything is written.
   const total = COMPONENTS.reduce((s, c) => s + c.weight, 0);
   if (total !== 100) throw new Error(`Component weights total ${total}, must be 100`);
@@ -179,13 +179,11 @@ async function seedHousekeeping() {
       if (w < 1 || w > 5) throw new Error(`${code}: weight must be 1-5`);
     }
   }
-
   const service = await prisma.service.upsert({
     where: { code: SERVICE.code },
     update: {},
     create: SERVICE,
   });
-
   // One transaction: the deferred weight-sum trigger only checks at COMMIT,
   // so the components may be inserted one by one.
   await prisma.$transaction(
@@ -223,7 +221,7 @@ async function seedHousekeeping() {
   console.log(`✔ housekeeping: ${COMPONENTS.length} components, ${codes.length} questions`);
 }
 
-async function seedAdmin() {
+async function seedAdmin(prisma) {
   const existing = await prisma.user.findFirst({ where: { role: "admin", deleted_at: null } });
   if (existing) {
     console.log(`✔ admin already exists (${existing.email}) — left untouched`);
@@ -249,6 +247,24 @@ async function seedAdmin() {
   console.log(`✔ admin created (${email})`);
 }
 
+// seed admin permission
+async function seedAdminPermissions(prisma) {
+  const adminUsers = await prisma.user.findMany({
+    where: { role: 'admin', deleted_at: null },
+    select: { id: true, email: true },
+  });
+  const permissions = await prisma.permission.findMany({ select: { code: true } });
+  if (!adminUsers.length) throw new Error('Cannot seed UserPermission: no active admin user exists.');
+
+  const rows = adminUsers.flatMap((user) => permissions.map(({ code }) => ({
+    user_id: user.id,
+    permission_code: code,
+  })));
+  if (rows.length) await prisma.userPermission.createMany({ data: rows });
+  console.log(`✔ user_permissions: admin grants ensured for ${adminUsers.length} admin(s)`);
+}
+
+
 // seed of districts and governments
 
 const API_URL = process.env.API_URL;
@@ -263,7 +279,7 @@ async function fetchCountryData() {
   return data;
 }
 
-async function seedGovernments(apiGovernorates) {
+async function seedGovernments(apiGovernorates,prisma) {
   const dbIdByApiId = new Map();
   for (const apiGovernorate of apiGovernorates) {
     const name = apiGovernorate[NAME_FIELD];
@@ -278,7 +294,7 @@ function buildDistrictKey(governmentId, name) {
   return `${governmentId}:${name}`;
 }
 
-async function loadExistingDistrictKeys() {
+async function loadExistingDistrictKeys(prisma) {
   const districts = await prisma.district.findMany({
     select: { name: true, government_id: true },
   });
@@ -310,35 +326,34 @@ function buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys) {
   return rows;
 }
 
-async function seedDistricts(apiDistricts, governmentIdByApiId) {
-  const existingKeys = await loadExistingDistrictKeys();
+async function seedDistricts(apiDistricts, governmentIdByApiId, prisma) {
+  const existingKeys = await loadExistingDistrictKeys(prisma);
   const rows = buildDistrictRows(apiDistricts, governmentIdByApiId, existingKeys);
-
   if (rows.length === 0) {
     console.log('No new districts to seed.');
     return;
   }
-
   const { count } = await prisma.district.createMany({ data: rows });
   console.log(`Seeded ${count} districts (${apiDistricts.length} received from the API).`);
 }
 
-async function syncGovernmentsAndDistricts() {
+async function syncGovernmentsAndDistricts(prisma) {
   const { governorate, district } = await fetchCountryData();
 
-  const governmentIdByApiId = await seedGovernments(governorate);
+  const governmentIdByApiId = await seedGovernments(governorate, prisma);
   console.log(`Governments ready: ${governmentIdByApiId.size}`);
 
-  await seedDistricts(district, governmentIdByApiId);
+  await seedDistricts(district, governmentIdByApiId, prisma);
 }
 
 // end of seed of districts and governments
 
 async function main() {
-  await seedPermissions();
-  await seedHousekeeping();
-  await seedAdmin();
-  await syncGovernmentsAndDistricts();
+  await seedPermissions(prisma);
+  await seedHousekeeping(prisma);
+  await seedAdmin(prisma);
+  await syncGovernmentsAndDistricts(prisma);
+  await seedAdminPermissions(prisma)
 }
 
 main()
