@@ -260,7 +260,7 @@ async function seedAdminPermissions(prisma) {
     user_id: user.id,
     permission_code: code,
   })));
-  if (rows.length) await prisma.userPermission.createMany({ data: rows, skipDuplicates: true });
+  if (rows.length) await prisma.userPermission.createMany({ data: rows });
   console.log(`✔ user_permissions: admin grants ensured for ${adminUsers.length} admin(s)`);
 }
 

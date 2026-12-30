@@ -92,7 +92,7 @@ function toAnswerRows(componentScores, answers) {
 }
 
 async function saveImages(tx, auditId, images) {
-  if (images.size === 0) return;
+  if (images.size === 0  || ![...images.values()].some((questionImages) => questionImages.length > 0) ) return;
   const answers = await tx.auditAnswer.findMany({
     where: { audit_id: auditId, question_id: { in: [...images.keys()] } },
     select: { id: true, question_id: true },
